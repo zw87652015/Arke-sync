@@ -620,7 +620,15 @@ impl Job {
         }
         let enumerate = start.elapsed();
         let sort_start = Instant::now();
-        crate::collate::prepare(&entries[keyed..]);
+        let had_stubs = entries
+            .iter()
+            .any(|e| e.kind == crate::entry::EntryKind::File && crate::tinysync::is_stub_name(&e.name));
+        if had_stubs {
+            crate::tinysync::enrich_entries(&*self.fs, &path, &mut entries);
+            crate::collate::prepare(&entries);
+        } else {
+            crate::collate::prepare(&entries[keyed..]);
+        }
         opts.sort.sort(&mut entries);
         let sort = sort_start.elapsed();
         log::info!(
@@ -777,6 +785,7 @@ impl Job {
                 if entry.concealed(show_hidden) {
                     continue;
                 }
+                let entry = crate::tinysync::enrich_single_entry(&*self.fs, dir, entry);
                 let fp = fingerprint(&entry);
                 if last.get(&entry.name) != Some(&fp) {
                     upserts.push(entry.clone());
@@ -825,6 +834,13 @@ impl Job {
                         self.stat_into(&dir.join(name), show_hidden, &mut delta);
                     }
                 }
+            }
+        }
+        for entry in &mut delta.upserts {
+            if entry.kind == crate::entry::EntryKind::File
+                && crate::tinysync::is_stub_name(&entry.name)
+            {
+                *entry = crate::tinysync::enrich_single_entry(&*self.fs, dir, entry.clone());
             }
         }
         if !delta.is_empty() {

@@ -501,7 +501,11 @@ impl Sidebar {
             props: SidebarProps::default(),
             view_watch: None,
             _stores_watch: crate::redraw::follow(
-                Stores::SETTINGS | Stores::SHELF | Stores::WORKSPACES | Stores::UPDATE,
+                Stores::SETTINGS
+                    | Stores::SHELF
+                    | Stores::WORKSPACES
+                    | Stores::UPDATE
+                    | Stores::TINYSYNC,
                 cx,
             ),
             tree: Tree::default(),

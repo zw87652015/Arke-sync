@@ -132,6 +132,7 @@ mod spring;
 mod texts;
 #[cfg(windows)]
 mod thumb_host;
+mod tinysync_store;
 mod touch_hold;
 mod tray;
 mod ui_stall;
@@ -574,6 +575,7 @@ fn app_main(mut args: Args) {
         let api_queue = start_api(cx, &services);
         if bench.is_none() {
             follow_drive_removals(cx, Arc::clone(&services.remotes));
+            tinysync_store::TinySyncState::init(cx);
         }
         if resident && bench.is_none() {
             install_tray(cx, &services, &store);

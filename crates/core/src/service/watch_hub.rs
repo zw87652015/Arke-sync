@@ -175,7 +175,12 @@ impl Watched {
             return;
         }
         let changes: Vec<Change> = self.pending.drain().map(|(_, change)| change).collect();
-        if !changes.iter().any(|c| matches!(c, Change::Unknown(_))) {
+        let needs_io = changes.iter().any(|c| match c {
+            Change::Unknown(_) => true,
+            Change::Present(_, entry) => crate::tinysync::is_stub_name(&entry.name),
+            Change::Removed(_) => false,
+        });
+        if !needs_io {
             self.job.send_delta(&self.dir, changes, self.show_hidden);
             return;
         }

@@ -66,7 +66,7 @@ fn document_kind(name: &str) -> Option<DocumentKind> {
 /// size cap that is text-like (its extension isn't a known binary format) or a PDF or Office
 /// Open XML document.
 pub fn worth_reading(entry: &Entry) -> bool {
-    if entry.kind != EntryKind::File || entry.is_cloud_placeholder() || entry.size == 0 {
+    if entry.kind != EntryKind::File || entry.is_online_placeholder() || entry.size == 0 {
         return false;
     }
     if document_kind(&entry.name).is_some() {

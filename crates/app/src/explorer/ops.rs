@@ -2066,26 +2066,33 @@ impl Explorer {
             .shown
             .as_deref()
             .unwrap_or_else(|| arke_core::tree::leaf(&name));
+        let is_stub = entry.is_tinysync_stub();
+        let localized_shown = entry.shown.is_some() && !is_stub;
         // With extensions hidden, the box holds only the stem, as in File Explorer, so the
         // extension can't be edited by mistake; it is put back on commit. A shortcut's never
         // shows, so it never is in the box either (#889).
         let hide = (!self.display.show_extensions
             || arke_core::filetype::never_shows_extension(&entry))
             && !entry.is_dir_like()
-            && entry.shown.is_none();
+            && !localized_shown;
         let (stem, hidden_ext) = if hide {
             arke_core::path::split_hidden_extension(leaf)
         } else {
             (leaf, "")
         };
-        let range = if fresh || entry.shown.is_some() || hide {
+        let range = if fresh || localized_shown || hide {
             0..stem.len()
         } else {
             arke_core::path::rename_selection(leaf, entry.is_dir_like())
         };
         let text = stem.to_string();
         let hidden_ext = hidden_ext.to_owned();
-        let max_len = arke_core::path::NAME_MAX.saturating_sub(hidden_ext.len());
+        let stub_extra = if is_stub {
+            arke_core::tinysync::STUB_SUFFIX.len()
+        } else {
+            0
+        };
+        let max_len = arke_core::path::NAME_MAX.saturating_sub(hidden_ext.len() + stub_extra);
         let wrap = self.rename_wrap();
         let input = cx.new(|cx| {
             let mut input = TextInput::new("", cx);
@@ -2226,6 +2233,10 @@ impl Explorer {
     /// one isn't selected afterwards, which would take the selection from it. Returns whether the
     /// name was taken (sent, or left as it was); `false` when the box stays open or waits for
     /// the extension question.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "validates localized names, TinySync stubs, batch rename and extension checks in sequence"
+    )]
     fn commit_rename_inner(
         &mut self,
         moving_on: bool,
@@ -2258,7 +2269,11 @@ impl Explorer {
             typed.push_str(&renaming.hidden_ext);
         }
         let new_name = typed.trim().to_owned();
-        if renaming.batch.len() <= 1
+        let stub_entry = self
+            .view()
+            .is_some_and(|v| v.iter().any(|e| e.name == renaming.name && e.is_tinysync_stub()));
+        if !stub_entry
+            && renaming.batch.len() <= 1
             && let Some(shown) = self.view().and_then(|v| {
                 v.iter()
                     .find(|e| e.name == renaming.name)
@@ -2272,7 +2287,12 @@ impl Explorer {
             cx.notify();
             return true;
         }
-        let old_leaf = arke_core::tree::leaf(&renaming.name);
+        let raw_old_leaf = arke_core::tree::leaf(&renaming.name);
+        let old_leaf = if stub_entry {
+            arke_core::tinysync::logical_file_name(raw_old_leaf)
+        } else {
+            raw_old_leaf
+        };
         if new_name.is_empty() || new_name == old_leaf {
             focus_list(window, cx);
             cx.notify();
@@ -2296,9 +2316,14 @@ impl Explorer {
             self.commit_batch_rename(&dir, &renaming, &new_name, cx);
             return true;
         }
+        let disk_new_name = if stub_entry {
+            arke_core::tinysync::stub_file_name(&new_name)
+        } else {
+            new_name.clone()
+        };
         // The renamed row keeps its place in the tree.
         let new_name_arc =
-            arke_core::tree::join(arke_core::tree::parent(&renaming.name), &new_name);
+            arke_core::tree::join(arke_core::tree::parent(&renaming.name), &disk_new_name);
         // Point the selection at the new name first so it gets selected when the watcher reports
         // it. Not when the rename ended because another item was clicked: the selection stays on
         // that one, as in File Explorer (#874).
@@ -2333,15 +2358,22 @@ impl Explorer {
             .warn_extension_change;
         let asked = renaming.fresh;
         if is_file && warn && !asked && super::confirm::extension_changed(old_leaf, &new_name) {
-            self.ask_extension_change(path, new_name, follow, window, cx);
+            self.ask_extension_change(path, disk_new_name, follow, window, cx);
             return false;
         }
         self.rename_in_flight = Some(RenameInFlight {
             from: path.clone(),
-            to: dir.join(&new_name),
+            to: dir.join(&disk_new_name),
             open: None,
         });
-        self.run_op(FileOp::Rename { path, new_name }, follow, cx);
+        self.run_op(
+            FileOp::Rename {
+                path,
+                new_name: disk_new_name,
+            },
+            follow,
+            cx,
+        );
         true
     }
 
@@ -3143,6 +3175,12 @@ impl Explorer {
     }
 
     pub(crate) fn run_op(&mut self, op: FileOp, follow: OpFollowUp, cx: &mut Context<Self>) {
+        if let Some((op, follow)) = self.maybe_guard_tinysync_transfer(op, follow, cx) {
+            self.run_op_now(op, follow, cx);
+        }
+    }
+
+    pub(super) fn run_op_now(&mut self, op: FileOp, follow: OpFollowUp, cx: &mut Context<Self>) {
         let env = self.job_env(false, cx);
         let tx = self.events_tx.clone();
         self.running.start();

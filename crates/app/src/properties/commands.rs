@@ -285,7 +285,7 @@ impl Properties {
     pub(crate) fn start_hash(&mut self, cx: &mut Context<Self>) {
         let Some(row) = self
             .single()
-            .filter(|r| !r.entry.is_dir_like() && !r.entry.is_cloud_placeholder())
+            .filter(|r| !r.entry.is_dir_like() && !r.entry.is_online_placeholder())
         else {
             return;
         };

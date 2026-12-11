@@ -78,16 +78,16 @@ fn marks(a: &Entry, b: &Entry) -> Option<(Mark, Mark)> {
 
 /// Compares two listings.
 pub fn compare(left: &[Entry], right: &[Entry]) -> Comparison {
-    let by_key: HashMap<&str, &Entry> = right.iter().map(|e| (&*e.sort_key, e)).collect();
+    let by_key: HashMap<&str, &Entry> = right.iter().map(|e| (e.logical_sort_key(), e)).collect();
     let mut out = Comparison::default();
     let mut matched: std::collections::HashSet<&str> = std::collections::HashSet::new();
     for a in left {
-        match by_key.get(&*a.sort_key) {
+        match by_key.get(a.logical_sort_key()) {
             None => {
                 out.left.insert(Arc::clone(&a.name), Mark::Unique);
             }
             Some(b) => {
-                matched.insert(&b.sort_key);
+                matched.insert(b.logical_sort_key());
                 if let Some((on_left, on_right)) = marks(a, b) {
                     out.left.insert(Arc::clone(&a.name), on_left);
                     out.right.insert(Arc::clone(&b.name), on_right);
@@ -96,7 +96,7 @@ pub fn compare(left: &[Entry], right: &[Entry]) -> Comparison {
         }
     }
     for b in right {
-        if !matched.contains(&*b.sort_key) {
+        if !matched.contains(b.logical_sort_key()) {
             out.right.insert(Arc::clone(&b.name), Mark::Unique);
         }
     }

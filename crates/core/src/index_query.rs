@@ -239,6 +239,11 @@ impl Query {
             Some(Kind::Folder) if !is_dir => return false,
             _ => {}
         }
+        let name = if is_dir {
+            name
+        } else {
+            crate::tinysync::logical_file_name(name)
+        };
         if !self.globs.iter().all(|g| g.is_match(name)) {
             return false;
         }

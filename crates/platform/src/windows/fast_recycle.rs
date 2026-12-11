@@ -128,8 +128,13 @@ fn keeps_back(
     sync_roots: &mut std::collections::HashMap<PathBuf, bool>,
     cloud: &mut usize,
     path: &Path,
-    attributes: u32,
+    meta: &fs::Metadata,
 ) -> bool {
+    if meta.is_dir() && path.join(arke_core::tinysync::META_DIR).is_dir() {
+        declined(|| format!("{}: TinySync sync root", path.display()));
+        return true;
+    }
+    let attributes = meta.file_attributes();
     let in_sync_root = || {
         path.parent().is_some_and(|dir| {
             *sync_roots
@@ -302,12 +307,7 @@ impl Batch {
             declined(|| format!("{}: metadata unreadable", path.display()));
             return Outcome::UNMEASURED;
         };
-        if keeps_back(
-            &mut self.sync_roots,
-            &mut self.cloud,
-            path,
-            meta.file_attributes(),
-        ) {
+        if keeps_back(&mut self.sync_roots, &mut self.cloud, path, &meta) {
             return Outcome::UNMEASURED;
         }
         let Some(size) = item_size(path, &meta) else {

@@ -53,6 +53,7 @@ pub(crate) mod stuck_io;
 pub mod takeover;
 pub mod taskbar_progress;
 pub mod text;
+pub mod tinysync;
 pub mod to_explorer;
 pub mod tray;
 pub mod video;

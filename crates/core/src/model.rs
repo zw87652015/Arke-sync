@@ -130,6 +130,22 @@ impl DirModel {
             if let Some(ix) = entries.iter().position(|e| e.name == entry.name) {
                 entries.remove(ix);
             }
+            if entry.is_tinysync_stub() {
+                let target = entry.logical_sort_key();
+                if entries
+                    .iter()
+                    .any(|e| !e.is_tinysync_stub() && *e.sort_key == *target)
+                {
+                    // Real file is already here: drop stale M3 placeholder upsert.
+                    continue;
+                }
+            } else if let Some(ix) = entries
+                .iter()
+                .position(|e| e.is_tinysync_stub() && e.logical_sort_key() == &*entry.sort_key)
+            {
+                // Real file arrived during hydration: fold the placeholder immediately.
+                entries.remove(ix);
+            }
             let ix = entries
                 .binary_search_by(|probe| spec.compare_with(probe, &entry, &types))
                 .unwrap_or_else(|ix| ix);
