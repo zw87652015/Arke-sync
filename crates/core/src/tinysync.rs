@@ -272,6 +272,22 @@ pub enum Placement {
     LocalOnly,
 }
 
+/// Unified single-choice sync rule presented in Arke's `Sync Rules ▸` menu.
+///
+/// Collapses the underlying `(OnDevice, UploadPolicy)` axes into the three mutually-exclusive
+/// real-world modes TinySync's planner actually executes (`Placement`), plus parent inheritance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncRuleChoice {
+    /// Keep full files on both this device and the remote folder (`Keep` + `Upload`).
+    KeepLocal,
+    /// Store full files remotely; free up local disk space on demand (`OnlineOnly` + `Upload`).
+    OnDemand,
+    /// Keep on this device only; never upload file content to remote (`Keep` + `DeviceOnly`).
+    LocalOnly,
+    /// Follow the parent folder's rule (clears explicit overrides on this path).
+    Inherit,
+}
+
 /// Where a resolved placeholder setting came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuleOrigin {
@@ -558,6 +574,29 @@ impl ZoneMap {
             Placement::OnlineOnly
         } else {
             Placement::Synced
+        }
+    }
+
+    /// Effective user-facing mode (`KeepLocal`, `OnDemand`, or `LocalOnly`) for `rel_path`.
+    pub fn effective_choice(&self, rel_path: &str) -> SyncRuleChoice {
+        if self.explain_upload(rel_path).value == UploadPolicy::DeviceOnly {
+            SyncRuleChoice::LocalOnly
+        } else if self.explain_on_device(rel_path).value == OnDevice::OnlineOnly {
+            SyncRuleChoice::OnDemand
+        } else {
+            SyncRuleChoice::KeepLocal
+        }
+    }
+
+    /// Menu radio selection for `rel_path`: `Inherit` when neither axis is set explicitly on this
+    /// exact item, otherwise its explicit mode.
+    pub fn explicit_choice(&self, rel_path: &str) -> SyncRuleChoice {
+        let on_dev = self.explain_on_device(rel_path);
+        let up = self.explain_upload(rel_path);
+        if !on_dev.explicit && !up.explicit {
+            SyncRuleChoice::Inherit
+        } else {
+            self.effective_choice(rel_path)
         }
     }
 }

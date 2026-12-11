@@ -178,8 +178,7 @@ impl Explorer {
             }
             C::TinySyncDownload
             | C::TinySyncFreeUp
-            | C::TinySyncRuleOnDevice(_)
-            | C::TinySyncRuleUpload(_)
+            | C::TinySyncSetRule(_)
             | C::TinySyncSyncNow
             | C::TinySyncOpenSplit
             | C::TinySyncOpenVersions => {
@@ -552,7 +551,7 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) {
         use MenuCommand as C;
-        use arke_core::tinysync::{OnDevice, RpcRequest, UploadPolicy, logical_file_name};
+        use arke_core::tinysync::{RpcRequest, UploadPolicy, logical_file_name};
 
         let Some(here) = self.current_path() else {
             return;
@@ -606,7 +605,7 @@ impl Explorer {
                     let is_stub = path.file_name().is_some_and(|n| {
                         arke_core::tinysync::strip_stub_suffix(&n.to_string_lossy()).is_some()
                     });
-                    !is_stub && (is_dir || ctx.can_free_up(rel))
+                    !is_stub && ctx.can_free_up(rel, is_dir)
                 });
                 if rels.is_empty() {
                     return;
@@ -629,69 +628,24 @@ impl Explorer {
                     None,
                 );
             }
-            C::TinySyncRuleOnDevice(choice) => {
+            C::TinySyncSetRule(choice) => {
                 let rels = target_rels(&|_, _, _| true);
                 if rels.is_empty() {
                     return;
                 }
-                let value = match choice {
-                    Some(OnDevice::Keep) => "keep",
-                    Some(OnDevice::OnlineOnly) => "online_only",
-                    None => "inherit",
-                };
-                let req = RpcRequest {
-                    id: "rule-dev".to_owned(),
-                    cmd: "set_rule".to_owned(),
-                    pair_id: Some(ctx.pair.id.clone()),
-                    rel_paths: Some(rels),
-                    axis: Some("on_device".to_owned()),
-                    value: Some(value.to_owned()),
-                    ..RpcRequest::default()
-                };
+                let parent_device_only =
+                    ctx.zones.explain_upload(&ctx.rel_dir).value == UploadPolicy::DeviceOnly;
                 let tx = self.events_tx.clone();
-                crate::tinysync_store::run_quiet_rpc(cx, req, move |res, _| {
-                    if let Err(err) = res.and_then(|e| {
-                        if e.ok {
-                            Ok(())
-                        } else {
-                            Err(e.error.unwrap_or_else(|| "Rule update failed".to_owned()))
-                        }
-                    }) {
+                crate::tinysync_store::apply_sync_rule(
+                    cx,
+                    &ctx.pair.id,
+                    parent_device_only,
+                    rels,
+                    choice,
+                    move |err| {
                         let _ = tx.send(AppEvent::Notice(Err(err)));
-                    }
-                });
-            }
-            C::TinySyncRuleUpload(choice) => {
-                let rels = target_rels(&|_, _, _| true);
-                if rels.is_empty() {
-                    return;
-                }
-                let value = match choice {
-                    Some(UploadPolicy::Upload) => "upload",
-                    Some(UploadPolicy::DeviceOnly) => "device_only",
-                    None => "inherit",
-                };
-                let req = RpcRequest {
-                    id: "rule-up".to_owned(),
-                    cmd: "set_rule".to_owned(),
-                    pair_id: Some(ctx.pair.id.clone()),
-                    rel_paths: Some(rels),
-                    axis: Some("upload".to_owned()),
-                    value: Some(value.to_owned()),
-                    ..RpcRequest::default()
-                };
-                let tx = self.events_tx.clone();
-                crate::tinysync_store::run_quiet_rpc(cx, req, move |res, _| {
-                    if let Err(err) = res.and_then(|e| {
-                        if e.ok {
-                            Ok(())
-                        } else {
-                            Err(e.error.unwrap_or_else(|| "Rule update failed".to_owned()))
-                        }
-                    }) {
-                        let _ = tx.send(AppEvent::Notice(Err(err)));
-                    }
-                });
+                    },
+                );
             }
             C::TinySyncSyncNow => {
                 let req = RpcRequest {

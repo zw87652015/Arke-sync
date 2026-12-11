@@ -250,10 +250,8 @@ pub(crate) enum MenuCommand {
     TinySyncDownload,
     /// TinySync: convert local files to online-only placeholders (one-off action).
     TinySyncFreeUp,
-    /// TinySync: set or clear `OnDevice` rule (`None` = follow parent folder).
-    TinySyncRuleOnDevice(Option<arke_core::tinysync::OnDevice>),
-    /// TinySync: set or clear `Upload` rule (`None` = follow parent folder).
-    TinySyncRuleUpload(Option<arke_core::tinysync::UploadPolicy>),
+    /// TinySync: apply one of the 4 unified sync rule choices (`KeepLocal`, `OnDemand`, `LocalOnly`, `Inherit`).
+    TinySyncSetRule(arke_core::tinysync::SyncRuleChoice),
     /// TinySync: run one sync pass for this folder's pair now.
     TinySyncSyncNow,
     /// TinySync: open the corresponding remote (`Right`) folder in split view.

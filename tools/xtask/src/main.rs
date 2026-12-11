@@ -811,12 +811,12 @@ fn download_table(repo: &str, version: &str) -> String {
     )
 }
 
-/// Inno Setup's compiler: `ISCC`, or where its installer puts it.
+/// Inno Setup's compiler: `ISCC`, or where its installer puts it (prefers Inno Setup 7 over 6).
 fn iscc() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("ISCC") {
         return Some(PathBuf::from(path));
     }
-    ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
+    let bases: Vec<PathBuf> = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
         .iter()
         .filter_map(std::env::var_os)
         .map(|base| {
@@ -827,8 +827,16 @@ fn iscc() -> Option<PathBuf> {
                 base
             }
         })
-        .map(|base| base.join("Inno Setup 6").join("ISCC.exe"))
-        .find(|path| path.is_file())
+        .collect();
+    for folder in ["Inno Setup 7", "Inno Setup 6"] {
+        for base in &bases {
+            let candidate = base.join(folder).join("ISCC.exe");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
 }
 
 /// Writes `<file>.sha256` next to `file` and returns the hash.

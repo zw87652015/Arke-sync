@@ -1094,8 +1094,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             | C::FreeUpSpace
             | C::TinySyncDownload
             | C::TinySyncFreeUp
-            | C::TinySyncRuleOnDevice(_)
-            | C::TinySyncRuleUpload(_)
+            | C::TinySyncSetRule(_)
             | C::TinySyncSyncNow
             | C::TinySyncOpenSplit
             | C::TinySyncOpenVersions => Some("cloud"),
@@ -1145,8 +1144,7 @@ const fn local_only(command: &MenuCommand) -> bool {
             | C::FreeUpSpace
             | C::TinySyncDownload
             | C::TinySyncFreeUp
-            | C::TinySyncRuleOnDevice(_)
-            | C::TinySyncRuleUpload(_)
+            | C::TinySyncSetRule(_)
             | C::TinySyncSyncNow
             | C::TinySyncOpenSplit
             | C::TinySyncOpenVersions
@@ -1252,10 +1250,6 @@ impl Explorer {
 
     /// Adds TinySync's context-menu actions and persistent rule submenu (strictly separating
     /// one-off actions from `Sync Rules ▸` settings) when viewing a TinySync pair folder.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "builds folder and item TinySync actions and rule submenu cohesively"
-    )]
     fn add_tinysync_items(
         &self,
         entries: &mut Vec<MenuEntry>,
@@ -1263,7 +1257,7 @@ impl Explorer {
         ctx: &crate::tinysync_store::PairFolderContext,
     ) {
         use MenuCommand as C;
-        use arke_core::tinysync::{OnDevice, SyncMode, UploadPolicy, logical_file_name};
+        use arke_core::tinysync::{SyncMode, logical_file_name};
 
         if targets.is_empty() {
             let mut rows = vec![
@@ -1323,8 +1317,7 @@ impl Explorer {
             if any_local {
                 let can_free = selected.iter().any(|e| {
                     !e.is_tinysync_stub()
-                        && (e.is_dir_like()
-                            || ctx.can_free_up(&ctx.child_rel(logical_file_name(&e.name))))
+                        && ctx.can_free_up(&ctx.child_rel(logical_file_name(&e.name)), e.is_dir_like())
                 });
                 rows.push(item_if(
                     can_free,
@@ -1338,81 +1331,7 @@ impl Explorer {
                 .iter()
                 .map(|e| ctx.child_rel(logical_file_name(&e.name)))
                 .collect();
-            let first_rel = rels.first().map_or("", String::as_str);
-
-            let all_keep = rels.iter().all(|r| {
-                let ex = ctx.zones.explain_on_device(r);
-                ex.explicit && ex.value == OnDevice::Keep
-            });
-            let all_online = rels.iter().all(|r| {
-                let ex = ctx.zones.explain_on_device(r);
-                ex.explicit && ex.value == OnDevice::OnlineOnly
-            });
-            let all_inherit_dev = rels.iter().all(|r| !ctx.zones.explain_on_device(r).explicit);
-            let parent_dev = ctx.parent_on_device_label(first_rel);
-
-            let all_upload = rels.iter().all(|r| {
-                let ex = ctx.zones.explain_upload(r);
-                ex.explicit && ex.value == UploadPolicy::Upload
-            });
-            let all_dev_only = rels.iter().all(|r| {
-                let ex = ctx.zones.explain_upload(r);
-                ex.explicit && ex.value == UploadPolicy::DeviceOnly
-            });
-            let all_inherit_up = rels.iter().all(|r| !ctx.zones.explain_upload(r).explicit);
-            let parent_up = ctx.parent_upload_label(first_rel);
-
-            let children = vec![
-                checked_item(
-                    lab("keep", t!("menu.keep_on_device")),
-                    None,
-                    C::TinySyncRuleOnDevice(Some(OnDevice::Keep)),
-                    all_keep,
-                ),
-                checked_item(
-                    t!("cloud.online_only"),
-                    None,
-                    C::TinySyncRuleOnDevice(Some(OnDevice::OnlineOnly)),
-                    all_online,
-                ),
-                checked_item(
-                    t!("tinysync.rule_inherit", value = parent_dev),
-                    None,
-                    C::TinySyncRuleOnDevice(None),
-                    all_inherit_dev,
-                ),
-                MenuEntry::Separator,
-                checked_item(
-                    t!("tinysync.rule_upload_remote"),
-                    None,
-                    C::TinySyncRuleUpload(Some(UploadPolicy::Upload)),
-                    all_upload,
-                ),
-                checked_item(
-                    t!("tinysync.rule_keep_device_only"),
-                    None,
-                    C::TinySyncRuleUpload(Some(UploadPolicy::DeviceOnly)),
-                    all_dev_only,
-                ),
-                checked_item(
-                    t!("tinysync.rule_inherit", value = parent_up),
-                    None,
-                    C::TinySyncRuleUpload(None),
-                    all_inherit_up,
-                ),
-            ];
-            rows.push(MenuEntry::Submenu {
-                label: t!("tinysync.rule_menu").into(),
-                access: None,
-                enabled: true,
-                icon: None,
-                glyph: Some(Icon::CloudPinned),
-                children,
-                shell: false,
-                lazy: None,
-                key: Some("cloud"),
-                pin: None,
-            });
+            rows.push(tinysync_rule_submenu(ctx, &rels));
         }
 
         if let [only] = selected.as_slice() {
@@ -1442,6 +1361,58 @@ impl Explorer {
             .position(|e| matches!(e, MenuEntry::Item(i) if i.command == C::CopyPath))
             .unwrap_or(entries.len());
         entries.splice(at..at, rows);
+    }
+}
+
+fn tinysync_rule_submenu(
+    ctx: &crate::tinysync_store::PairFolderContext,
+    rels: &[String],
+) -> MenuEntry {
+    use MenuCommand as C;
+    use arke_core::tinysync::SyncRuleChoice as R;
+
+    let first_rel = rels.first().map_or("", String::as_str);
+    let parent_label = ctx.parent_rule_label(first_rel);
+    let all_choice = |want: R| rels.iter().all(|r| ctx.zones.explicit_choice(r) == want);
+
+    let children = vec![
+        checked_item(
+            t!("tinysync.rule_keep_local"),
+            None,
+            C::TinySyncSetRule(R::KeepLocal),
+            all_choice(R::KeepLocal),
+        ),
+        checked_item(
+            t!("tinysync.rule_on_demand"),
+            None,
+            C::TinySyncSetRule(R::OnDemand),
+            all_choice(R::OnDemand),
+        ),
+        checked_item(
+            t!("tinysync.rule_local_only"),
+            None,
+            C::TinySyncSetRule(R::LocalOnly),
+            all_choice(R::LocalOnly),
+        ),
+        MenuEntry::Separator,
+        checked_item(
+            t!("tinysync.rule_inherit", value = parent_label),
+            None,
+            C::TinySyncSetRule(R::Inherit),
+            all_choice(R::Inherit),
+        ),
+    ];
+    MenuEntry::Submenu {
+        label: t!("tinysync.rule_menu").into(),
+        access: None,
+        enabled: true,
+        icon: None,
+        glyph: Some(Icon::CloudPinned),
+        children,
+        shell: false,
+        lazy: None,
+        key: Some("cloud"),
+        pin: None,
     }
 }
 

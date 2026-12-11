@@ -7,7 +7,7 @@
 //! - Active operations register with [`crate::op_center::OpCenter`] so the existing top-bar
 //!   progress ring displays byte progress, throughput and cancellation.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,10 +16,10 @@ use std::time::{Duration, SystemTime};
 use arke_core::Fs as _;
 use arke_core::entry::{CloudSync, Entry};
 use arke_core::tinysync::{
-    AppConfig, OnDevice, PairConfig, PairStatusSummary, Placement, RpcConflictResolution,
-    RpcEnvelope, RpcPreviewDto, RpcRequest, SyncMode, UploadPolicy, ZoneMap, logical_file_name,
+    AppConfig, PairConfig, PairStatusSummary, Placement, RpcConflictResolution, RpcEnvelope,
+    RpcPreviewDto, RpcRequest, SyncMode, SyncRuleChoice, ZoneMap, logical_file_name,
 };
-use gpui::{App, Global};
+use gpui::{App, BorrowAppContext as _, Global};
 use rust_i18n::t;
 
 use crate::op_center::OpCenter;
@@ -51,6 +51,17 @@ pub(crate) struct DecisionBanner {
     pub(crate) kind: DecisionKind,
 }
 
+/// Cached background probe result for a subfolder inside a TinySync pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SubtreePresence {
+    /// Contains at least one downloaded real file on local disk.
+    HasLocalFiles,
+    /// Contains only `.tinysync-placeholder` stubs (zero real files).
+    OnlyPlaceholders,
+    /// Empty folder tree (no user files or placeholders).
+    Empty,
+}
+
 /// Snapshot of one TinySync pair scoped to a folder currently shown in a pane.
 #[expect(
     clippy::struct_excessive_bools,
@@ -63,6 +74,7 @@ pub(crate) struct PairFolderContext {
     pub(crate) rel_dir: String,
     pub(crate) zones: ZoneMap,
     pub(crate) summary: Option<PairStatusSummary>,
+    pub(crate) folder_presence: Arc<HashMap<PathBuf, SubtreePresence>>,
     pub(crate) running: bool,
     pub(crate) queued: bool,
     pub(crate) auto_held: bool,
@@ -127,43 +139,41 @@ impl PairFolderContext {
             }
         }
 
-        let on_dev = self.zones.explain_on_device(&rel);
-        let upload = self.zones.explain_upload(&rel);
+        let effective = self.zones.effective_choice(&rel);
+        let explicit = self.zones.explicit_choice(&rel) != SyncRuleChoice::Inherit;
 
-        // 3. DeviceOnly (`Upload = DeviceOnly`): never uploaded to the remote folder.
-        if upload.value == UploadPolicy::DeviceOnly {
-            let mut tip = t!("cloud.local_only").into_owned();
-            if upload.explicit {
-                tip.push('\n');
-                tip.push_str(&t!("cloud.rule_local_only"));
-            }
-            return (Some(CloudSync::LocalOnly), Some(tip));
+        // 3. Local-only (`Upload = DeviceOnly`): never uploaded to the remote folder.
+        if effective == SyncRuleChoice::LocalOnly {
+            return (
+                Some(CloudSync::LocalOnly),
+                Some(with_rule_line(&t!("cloud.local_only"), explicit, &t!("cloud.rule_local_only"))),
+            );
         }
 
-        // 4. Online-only placeholder on disk.
+        // 4. Folder badge: reflects both the folder's rule and whether real local files remain inside.
+        if entry.is_dir_like() {
+            return self.dir_badge(&rel, effective, explicit);
+        }
+
+        // 5. Unhydrated placeholder file on disk.
         if entry.is_tinysync_stub() {
-            if self.running {
-                // Keep online-only cloud icon unless actively hydrating; tooltip stays crisp.
-            }
-            let mut tip = t!("cloud.online_only").into_owned();
-            if on_dev.explicit && on_dev.value == OnDevice::OnlineOnly {
-                tip.push('\n');
-                tip.push_str(&t!("cloud.rule_online"));
-            }
-            return (None, Some(tip));
+            let show_rule = explicit && effective == SyncRuleChoice::OnDemand;
+            return (
+                Some(CloudSync::OnlineOnly),
+                Some(with_rule_line(&t!("tinysync.tip_online_file"), show_rule, &t!("cloud.rule_online"))),
+            );
         }
 
-        // 5. Real file or folder on disk: detect unsynced local modifications since LastSuccessUtc.
-        let modified_after_sync = !entry.is_dir_like()
-            && self
-                .summary
-                .as_ref()
-                .and_then(PairStatusSummary::last_success_time)
-                .zip(entry.modified)
-                .is_some_and(|(last_ok, mtime)| {
-                    let tol = Duration::from_secs_f64(self.pair.time_tolerance_seconds.max(0.0));
-                    mtime > last_ok + tol
-                });
+        // 6. Real file on disk: detect unsynced local modifications since LastSuccessUtc.
+        let modified_after_sync = self
+            .summary
+            .as_ref()
+            .and_then(PairStatusSummary::last_success_time)
+            .zip(entry.modified)
+            .is_some_and(|(last_ok, mtime)| {
+                let tol = Duration::from_secs_f64(self.pair.time_tolerance_seconds.max(0.0));
+                mtime > last_ok + tol
+            });
 
         if modified_after_sync {
             if self.running || (self.daemon_online && !self.auto_held) {
@@ -178,49 +188,108 @@ impl PairFolderContext {
             );
         }
 
-        // 6. Clean local file/folder: Pinned if KeepOnDevice (when pair uses placeholders or rule is explicit), else Local.
-        let pinned = on_dev.value == OnDevice::Keep
-            && (on_dev.explicit || self.pair.uses_placeholders());
-        if pinned {
-            let mut tip = t!("cloud.pinned").into_owned();
-            if on_dev.explicit {
-                tip.push('\n');
-                tip.push_str(&t!("cloud.rule_keep"));
-            }
-            (Some(CloudSync::Pinned), Some(tip))
+        // 7. Clean real file on disk:
+        //    - One-way modes (Mirror / Backup): hollow green check (`Local`).
+        //    - Two-way `OnDemand` (downloaded temporarily, can free up space): hollow green check (`Local`).
+        //    - Two-way `KeepLocal` (always kept on this device): solid green check (`Pinned`).
+        if self.pair.mode != SyncMode::TwoWay {
+            return (
+                Some(CloudSync::Local),
+                Some(t!("cloud.local").into_owned()),
+            );
+        }
+        if effective == SyncRuleChoice::OnDemand {
+            (
+                Some(CloudSync::Local),
+                Some(with_rule_line(&t!("tinysync.tip_hydrated_file"), explicit, &t!("cloud.rule_online"))),
+            )
         } else {
-            let mut tip = t!("cloud.local").into_owned();
-            if on_dev.explicit && on_dev.value == OnDevice::OnlineOnly {
-                tip.push('\n');
-                tip.push_str(&t!("cloud.rule_online"));
+            (
+                Some(CloudSync::Pinned),
+                Some(with_rule_line(&t!("tinysync.tip_pinned"), explicit, &t!("cloud.rule_keep"))),
+            )
+        }
+    }
+
+    fn dir_badge(
+        &self,
+        rel: &str,
+        effective: SyncRuleChoice,
+        explicit: bool,
+    ) -> (Option<CloudSync>, Option<String>) {
+        if self.pair.mode != SyncMode::TwoWay {
+            return (
+                Some(CloudSync::Local),
+                Some(t!("cloud.local").into_owned()),
+            );
+        }
+        let full_dir = self.pair.left.join(rel);
+        let presence = self.folder_presence.get(&full_dir).copied();
+        match effective {
+            SyncRuleChoice::OnDemand => {
+                if presence == Some(SubtreePresence::HasLocalFiles) {
+                    let mut tip = t!("tinysync.tip_hydrated_folder").into_owned();
+                    if explicit {
+                        tip.push('\n');
+                        tip.push_str(&t!("cloud.rule_online"));
+                    }
+                    (Some(CloudSync::Local), Some(tip))
+                } else {
+                    let mut tip = t!("tinysync.tip_online_folder").into_owned();
+                    if explicit {
+                        tip.push('\n');
+                        tip.push_str(&t!("cloud.rule_online"));
+                    }
+                    (Some(CloudSync::OnlineOnly), Some(tip))
+                }
             }
-            (None, Some(tip))
+            _ => {
+                if presence == Some(SubtreePresence::OnlyPlaceholders) {
+                    let mut tip = t!("tinysync.tip_online_folder").into_owned();
+                    if explicit {
+                        tip.push('\n');
+                        tip.push_str(&t!("cloud.rule_keep"));
+                    }
+                    (Some(CloudSync::OnlineOnly), Some(tip))
+                } else {
+                    let mut tip = t!("tinysync.tip_pinned").into_owned();
+                    if explicit {
+                        tip.push('\n');
+                        tip.push_str(&t!("cloud.rule_keep"));
+                    }
+                    (Some(CloudSync::Pinned), Some(tip))
+                }
+            }
         }
     }
 
-    /// Human-readable inheritance origin label for the "Follow parent folder (current: ...)" menu item.
-    pub(crate) fn parent_on_device_label(&self, rel: &str) -> String {
-        let parent = parent_rel(rel);
-        let inherited = self.zones.explain_on_device(parent);
-        match inherited.value {
-            OnDevice::Keep => t!("menu.keep_on_device").into_owned(),
-            OnDevice::OnlineOnly => t!("cloud.online_only").into_owned(),
+    /// Short localized name of the parent folder's effective rule for `Follow parent folder (current: ...)`.
+    pub(crate) fn parent_rule_label(&self, rel: &str) -> String {
+        match self.zones.effective_choice(parent_rel(rel)) {
+            SyncRuleChoice::KeepLocal | SyncRuleChoice::Inherit => {
+                t!("tinysync.mode_keep_local").into_owned()
+            }
+            SyncRuleChoice::OnDemand => t!("tinysync.mode_on_demand").into_owned(),
+            SyncRuleChoice::LocalOnly => t!("tinysync.mode_local_only").into_owned(),
         }
     }
 
-    /// Human-readable inheritance origin label for the Upload axis.
-    pub(crate) fn parent_upload_label(&self, rel: &str) -> String {
-        let parent = parent_rel(rel);
-        let inherited = self.zones.explain_upload(parent);
-        match inherited.value {
-            UploadPolicy::Upload => t!("tinysync.rule_upload_remote").into_owned(),
-            UploadPolicy::DeviceOnly => t!("tinysync.rule_keep_device_only").into_owned(),
+    /// Whether `rel` is eligible for "Free up space" (TwoWay `OnDemand`, and for folders not already freed).
+    pub(crate) fn can_free_up(&self, rel: &str, is_dir: bool) -> bool {
+        if self.pair.mode != SyncMode::TwoWay
+            || self.zones.placement_for(rel) != Placement::OnlineOnly
+        {
+            return false;
         }
-    }
-
-    /// Whether `rel` is eligible for "Free up space" (TwoWay, not `KeepOnDevice` and not `DeviceOnly`).
-    pub(crate) fn can_free_up(&self, rel: &str) -> bool {
-        self.pair.mode == SyncMode::TwoWay && self.zones.placement_for(rel) == Placement::OnlineOnly
+        if is_dir {
+            let full_dir = self.pair.left.join(rel);
+            !matches!(
+                self.folder_presence.get(&full_dir),
+                Some(SubtreePresence::OnlyPlaceholders | SubtreePresence::Empty)
+            )
+        } else {
+            true
+        }
     }
 }
 
@@ -231,13 +300,24 @@ fn parent_rel(rel: &str) -> &str {
     }
 }
 
+fn with_rule_line(base: &str, explicit: bool, rule: &str) -> String {
+    if explicit {
+        format!("{base}\n{rule}")
+    } else {
+        base.to_owned()
+    }
+}
+
 /// Shared reactive snapshot of TinySync's configuration, summaries and live IPC state.
 #[derive(Clone, Default)]
 pub(crate) struct TinySyncState {
+    pub(crate) rev: u64,
     pub(crate) config: Arc<AppConfig>,
     pub(crate) zones: Arc<HashMap<String, ZoneMap>>,
     pub(crate) summaries: Arc<HashMap<String, PairStatusSummary>>,
     pub(crate) live: Arc<HashMap<String, arke_core::tinysync::RpcPairLiveStateDto>>,
+    pub(crate) folder_presence: Arc<HashMap<PathBuf, SubtreePresence>>,
+    pub(crate) in_flight: Arc<parking_lot::Mutex<HashSet<(u64, PathBuf)>>>,
     pub(crate) daemon_online: bool,
     pub(crate) app_available: bool,
     pub(crate) pipe: Arc<str>,
@@ -270,8 +350,9 @@ impl TinySyncState {
         let (tx, rx) = flume::unbounded::<Self>();
 
         cx.spawn(async move |cx| {
-            while let Ok(next) = rx.recv_async().await {
+            while let Ok(mut next) = rx.recv_async().await {
                 cx.update(|cx| {
+                    next.rev = Self::get(cx).rev.wrapping_add(1);
                     cx.set_global(next);
                 });
             }
@@ -317,6 +398,7 @@ impl TinySyncState {
             rel_dir,
             zones,
             summary,
+            folder_presence: Arc::clone(&self.folder_presence),
             running,
             queued,
             auto_held,
@@ -433,8 +515,11 @@ impl TinySyncState {
             let _ = tx.send(snap);
         });
         cx.spawn(async move |cx| {
-            if let Ok(next) = rx.recv_async().await {
-                cx.update(|cx| cx.set_global(next));
+            if let Ok(mut next) = rx.recv_async().await {
+                cx.update(|cx| {
+                    next.rev = Self::get(cx).rev.wrapping_add(1);
+                    cx.set_global(next);
+                });
             }
         })
         .detach();
@@ -673,6 +758,200 @@ pub(crate) fn resolve_conflicts(
     run_quiet_rpc(cx, req, |_, _| {});
 }
 
+/// Applies one unified [`SyncRuleChoice`] across `rel_paths` sequentially on a single background
+/// thread so `config.json` keeps both axes clean without race conditions.
+pub(crate) fn apply_sync_rule(
+    cx: &mut App,
+    pair_id: &str,
+    parent_upload_device_only: bool,
+    rel_paths: Vec<String>,
+    choice: SyncRuleChoice,
+    on_error: impl FnOnce(String) + Send + 'static,
+) {
+    let pipe = {
+        let cur = TinySyncState::get(cx);
+        if cur.pipe.is_empty() {
+            sys::tinysync_pipe_path(sys::current_user_sid().as_deref())
+        } else {
+            cur.pipe.to_string()
+        }
+    };
+    let (on_dev_val, upload_val) = match choice {
+        SyncRuleChoice::KeepLocal => (
+            "keep",
+            if parent_upload_device_only {
+                "upload"
+            } else {
+                "inherit"
+            },
+        ),
+        SyncRuleChoice::OnDemand => (
+            "online_only",
+            if parent_upload_device_only {
+                "upload"
+            } else {
+                "inherit"
+            },
+        ),
+        SyncRuleChoice::LocalOnly => ("inherit", "device_only"),
+        SyncRuleChoice::Inherit => ("inherit", "inherit"),
+    };
+    let pid = pair_id.to_owned();
+    let (tx, rx) = flume::bounded::<Result<(), String>>(1);
+    spawn_thread("tinysync-set-rule", move || {
+        let cancel = Arc::new(AtomicBool::new(false));
+        for (axis, val) in [("upload", upload_val), ("on_device", on_dev_val)] {
+            let req = RpcRequest {
+                id: format!("rule-{axis}"),
+                cmd: "set_rule".to_owned(),
+                pair_id: Some(pid.clone()),
+                rel_paths: Some(rel_paths.clone()),
+                axis: Some(axis.to_owned()),
+                value: Some(val.to_owned()),
+                ..RpcRequest::default()
+            };
+            match sys::tinysync_call_rpc(&pipe, &req, &cancel, |_| {}) {
+                Ok(env) if env.ok => {}
+                Ok(env) => {
+                    let _ = tx.send(Err(
+                        env.error.unwrap_or_else(|| "Rule update failed".to_owned())
+                    ));
+                    return;
+                }
+                Err(err) => {
+                    let _ = tx.send(Err(err.to_string()));
+                    return;
+                }
+            }
+        }
+        let _ = tx.send(Ok(()));
+    });
+    cx.spawn(async move |cx| {
+        if let Ok(res) = rx.recv_async().await {
+            cx.update(|cx| {
+                TinySyncState::reload_from_disk(cx);
+                if let Err(err) = res {
+                    on_error(err);
+                }
+            });
+        }
+    })
+    .detach();
+}
+
+/// Asynchronously checks visible subfolders in a TinySync pair to determine whether they hold any
+/// downloaded real files or only `.tinysync-placeholder` stubs, updating [`TinySyncState`] off the
+/// UI thread.
+pub(crate) fn probe_visible_subfolders(
+    dir: Option<&Path>,
+    entries: &[Entry],
+    range: std::ops::Range<usize>,
+    cx: &mut App,
+) {
+    let Some(dir) = dir else {
+        return;
+    };
+    let state = TinySyncState::get(cx);
+    let Some(ctx) = state.pair_at(dir) else {
+        return;
+    };
+    if ctx.pair.mode != SyncMode::TwoWay {
+        return;
+    }
+    let end = range.end.min(entries.len());
+    let slice = entries.get(range.start.min(end)..end).unwrap_or_default();
+    let rev = state.rev;
+    let mut todo = Vec::new();
+    {
+        let mut inflight = state.in_flight.lock();
+        for e in slice {
+            if !e.is_dir_like() {
+                continue;
+            }
+            let full = dir.join(&*e.name);
+            if !state.folder_presence.contains_key(&full) && inflight.insert((rev, full.clone())) {
+                todo.push(full);
+            }
+        }
+    }
+    if todo.is_empty() {
+        return;
+    }
+    let (tx, rx) = flume::bounded::<Vec<(PathBuf, SubtreePresence)>>(1);
+    spawn_thread("tinysync-folder-probe", move || {
+        let out = todo
+            .into_iter()
+            .map(|p| {
+                let pres = scan_subtree_presence(&p);
+                (p, pres)
+            })
+            .collect();
+        let _ = tx.send(out);
+    });
+    cx.spawn(async move |cx| {
+        let Ok(found) = rx.recv_async().await else {
+            return;
+        };
+        cx.update(|cx| {
+            if !cx.has_global::<TinySyncState>() {
+                return;
+            }
+            cx.update_global::<TinySyncState, _>(|st, _| {
+                if st.rev != rev {
+                    return;
+                }
+                let map = Arc::make_mut(&mut st.folder_presence);
+                for (path, pres) in found {
+                    map.insert(path, pres);
+                }
+            });
+        });
+    })
+    .detach();
+}
+
+fn scan_subtree_presence(root: &Path) -> SubtreePresence {
+    let mut stack = vec![root.to_path_buf()];
+    let mut saw_stub = false;
+    let mut visited = 0usize;
+    while let Some(cur) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&cur) else {
+            continue;
+        };
+        for item in rd.flatten() {
+            visited += 1;
+            let name = item.file_name();
+            let name_str = name.to_string_lossy();
+            if name_str.eq_ignore_ascii_case(arke_core::tinysync::META_DIR) {
+                continue;
+            }
+            let Ok(ft) = item.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                if stack.len() < 256 && visited < 4000 {
+                    stack.push(item.path());
+                }
+            } else if arke_core::tinysync::is_stub_name(&name_str) {
+                saw_stub = true;
+            } else {
+                return SubtreePresence::HasLocalFiles;
+            }
+            if visited >= 4000 {
+                break;
+            }
+        }
+        if visited >= 4000 {
+            break;
+        }
+    }
+    if saw_stub {
+        SubtreePresence::OnlyPlaceholders
+    } else {
+        SubtreePresence::Empty
+    }
+}
+
 fn next_req_seq() -> u128 {
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -703,10 +982,13 @@ fn load_disk_snapshot(cfg_file: &Path, state_dir: Option<&Path>, pipe: &Arc<str>
     }
 
     TinySyncState {
+        rev: 0,
         config: Arc::new(config),
         zones: Arc::new(zones),
         summaries: Arc::new(summaries),
         live: Arc::new(HashMap::new()),
+        folder_presence: Arc::new(HashMap::new()),
+        in_flight: Arc::new(parking_lot::Mutex::new(HashSet::new())),
         daemon_online: sys::tinysync_daemon_running(pipe),
         app_available: sys::tinysync_app_available(),
         pipe: Arc::clone(pipe),
