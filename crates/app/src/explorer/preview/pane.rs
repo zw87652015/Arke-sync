@@ -1072,31 +1072,33 @@ impl PreviewPane {
             } else {
                 t!("tinysync.stored_at", path = meta.content_path.as_ref()).into_owned()
             };
-            let download_action = (!remote_marker).then(|| {
-                let ctx = parent_ctx?;
-                let logical = arke_core::tinysync::logical_file_name(&preview.entry.name);
-                let rel = ctx.child_rel(logical);
-                let pair_id = ctx.pair.id;
-                let subject = meta.target_name.to_string();
-                Some(
-                    crate::components::Button::new(
-                        "tinysync-preview-download",
-                        t!("tinysync.download_and_preview"),
+            let download_action = (!remote_marker)
+                .then(|| {
+                    let ctx = parent_ctx?;
+                    let logical = arke_core::tinysync::logical_file_name(&preview.entry.name);
+                    let rel = ctx.child_rel(logical);
+                    let pair_id = ctx.pair.id;
+                    let subject = meta.target_name.to_string();
+                    Some(
+                        crate::components::Button::new(
+                            "tinysync-preview-download",
+                            t!("tinysync.download_and_preview"),
+                        )
+                        .variant(crate::components::ButtonVariant::Primary)
+                        .on_click(move |_, _, cx| {
+                            crate::tinysync_store::download_items(
+                                cx,
+                                &pair_id,
+                                subject.clone(),
+                                vec![rel.clone()],
+                                false,
+                                false,
+                                None,
+                            );
+                        }),
                     )
-                    .variant(crate::components::ButtonVariant::Primary)
-                    .on_click(move |_, _, cx| {
-                        crate::tinysync_store::download_items(
-                            cx,
-                            &pair_id,
-                            subject.clone(),
-                            vec![rel.clone()],
-                            false,
-                            false,
-                            None,
-                        );
-                    }),
-                )
-            }).flatten();
+                })
+                .flatten();
 
             return div()
                 .size_full()

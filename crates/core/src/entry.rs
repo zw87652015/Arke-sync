@@ -95,6 +95,10 @@ pub enum CloudSync {
     /// A plain file the sync client hasn't converted to a placeholder: not synced yet, or held
     /// back by an error (name not allowed, too large, ...).
     NotSynced,
+    /// Online-only item or folder whose local contents are all unhydrated placeholders.
+    OnlineOnly,
+    /// Content is downloaded on this device right now, while sync rules allow freeing up space.
+    Local,
     /// Explicitly kept on this device by sync rules (`KeepOnDevice`).
     Pinned,
     /// Kept on this device only and never uploaded (`UploadPolicy::DeviceOnly`).
@@ -402,11 +406,7 @@ impl Entry {
     /// Cloud state shown after the name. `in_cloud`: the folder is inside a sync root; `sync`:
     /// what the sync client reported for this item, if anything. Online-only wins over everything
     /// (opening it would download); outside sync roots only online-only placeholders are marked.
-    pub fn cloud_status(
-        &self,
-        in_cloud: bool,
-        sync: Option<CloudSync>,
-    ) -> Option<CloudStatus> {
+    pub fn cloud_status(&self, in_cloud: bool, sync: Option<CloudSync>) -> Option<CloudStatus> {
         if self.is_cloud_placeholder() {
             return Some(CloudStatus::OnlineOnly);
         }
@@ -424,12 +424,13 @@ impl Entry {
         Some(match sync {
             Some(CloudSync::Syncing) => CloudStatus::Syncing,
             Some(CloudSync::NotSynced) => CloudStatus::NotSynced,
+            Some(CloudSync::OnlineOnly) => CloudStatus::OnlineOnly,
             Some(CloudSync::LocalOnly) => CloudStatus::LocalOnly,
             Some(CloudSync::LocalDirty) => CloudStatus::LocalDirty,
             Some(CloudSync::Pinned) => CloudStatus::Pinned,
             Some(CloudSync::RemoteDeviceOnly) => CloudStatus::RemoteDeviceOnly,
             None if self.is_cloud_pinned() => CloudStatus::Pinned,
-            None => CloudStatus::Local,
+            Some(CloudSync::Local) | None => CloudStatus::Local,
         })
     }
 

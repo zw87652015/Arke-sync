@@ -1007,7 +1007,7 @@ impl PreviewPane {
                         )
                     };
                     return look_empty(
-                        kind_icon(kind, theme::icon_hero()),
+                        preview_icon(preview, theme::icon_hero()),
                         Some(note.into()),
                         if remote_marker {
                             div().into_any_element()

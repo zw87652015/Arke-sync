@@ -620,9 +620,9 @@ impl Job {
         }
         let enumerate = start.elapsed();
         let sort_start = Instant::now();
-        let had_stubs = entries
-            .iter()
-            .any(|e| e.kind == crate::entry::EntryKind::File && crate::tinysync::is_stub_name(&e.name));
+        let had_stubs = entries.iter().any(|e| {
+            e.kind == crate::entry::EntryKind::File && crate::tinysync::is_stub_name(&e.name)
+        });
         if had_stubs {
             crate::tinysync::enrich_entries(&*self.fs, &path, &mut entries);
             crate::collate::prepare(&entries);

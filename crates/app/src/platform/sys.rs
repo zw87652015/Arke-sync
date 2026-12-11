@@ -406,7 +406,7 @@ pub(crate) use super::windows::dragimage::{
 
 // TinySync local IPC and headless single-shot execution
 #[cfg(not(windows))]
-pub(crate) use super::unported::sys::{
+pub(crate) use super::port::sys::{
     tinysync_app_available, tinysync_call_rpc, tinysync_daemon_running, tinysync_pipe_path,
     tinysync_start_daemon, tinysync_subscribe_live, tinysync_versions_dir,
 };

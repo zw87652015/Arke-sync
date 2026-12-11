@@ -56,6 +56,10 @@ pub(crate) fn pick(roots: &[SyncRoot], pinned: &[Pinned]) -> Vec<(String, PathBu
     let mut out: Vec<(String, PathBuf)> = Vec::new();
     let mut shown_pins: Vec<usize> = Vec::new();
     for (root, through) in roots.iter().zip(&through) {
+        if root.provider == "TinySync" {
+            out.push((root.label.clone(), root.path.clone()));
+            continue;
+        }
         let Some(pin) = *through else { continue };
         if shown_pins.contains(&pin) {
             continue;

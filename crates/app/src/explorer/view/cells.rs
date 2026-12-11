@@ -837,9 +837,17 @@ pub(super) fn cloud_badge(
         S::OnlineOnly => (Icon::Cloud, theme::text_subtle(), t!("cloud.online_only")),
         S::RemoteDeviceOnly => (Icon::Cloud, theme::text_disabled(), t!("cloud.online_only")),
         S::Local => (Icon::CloudLocal, theme::synced(), t!("cloud.local")),
-        S::LocalDirty => (Icon::CloudLocal, theme::text_muted(), t!("cloud.local_dirty")),
+        S::LocalDirty => (
+            Icon::CloudLocal,
+            theme::text_muted(),
+            t!("cloud.local_dirty"),
+        ),
         S::Pinned => (Icon::CloudPinned, theme::synced(), t!("cloud.pinned")),
-        S::LocalOnly => (Icon::CloudLocalOnly, theme::text_subtle(), t!("cloud.local_only")),
+        S::LocalOnly => (
+            Icon::CloudLocalOnly,
+            theme::text_subtle(),
+            t!("cloud.local_only"),
+        ),
         S::Syncing => (Icon::CloudSyncing, theme::syncing(), t!("cloud.syncing")),
         S::NotSynced => (Icon::CloudError, theme::danger(), t!("cloud.not_synced")),
     };

@@ -145,7 +145,10 @@ fn open_pipe_rw(pipe: &str, wait: Duration) -> io::Result<std::fs::File> {
             Err(err) if err.raw_os_error() == Some(ERROR_PIPE_BUSY.0.cast_signed()) => {
                 let left = deadline.saturating_duration_since(Instant::now());
                 if left.is_zero() {
-                    return Err(io::Error::new(io::ErrorKind::TimedOut, "TinySync IPC pipe busy"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "TinySync IPC pipe busy",
+                    ));
                 }
                 let ms = u32::try_from(left.as_millis()).unwrap_or(u32::MAX).max(1);
                 let wide = arke_core::wide(pipe);
@@ -285,7 +288,12 @@ fn call_over_pipe(
         }
     }
     done.store(true, Ordering::Relaxed);
-    final_env.ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "TinySync IPC closed before result"))
+    final_env.ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "TinySync IPC closed before result",
+        )
+    })
 }
 
 fn call_over_oneshot(

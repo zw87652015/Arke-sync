@@ -219,6 +219,7 @@ impl Job {
         self.running()
             && !self.queued()
             && !self.asks_admin()
+            && !matches!(self.verb, "op.sync" | "op.download")
             && !self.progress.cancel.load(Ordering::Relaxed)
             && !self.progress.asking.load(Ordering::Relaxed)
     }

@@ -594,13 +594,7 @@ impl Explorer {
                                 ix,
                                 entry,
                                 rename_input,
-                                match &ts_ctx {
-                                    Some(ctx) => {
-                                        let (s, tip) = ctx.item_badge(entry);
-                                        (true, s, tip)
-                                    }
-                                    None => (in_cloud, sync.get(&entry.name).copied(), None),
-                                },
+                                row_cloud_info(ts_ctx.as_ref(), in_cloud, &sync, entry),
                                 cx,
                             )),
                     )
@@ -615,7 +609,24 @@ impl Explorer {
         }
         rows
     }
+}
 
+fn row_cloud_info(
+    ts_ctx: Option<&crate::tinysync_store::PairFolderContext>,
+    in_cloud: bool,
+    sync: &std::collections::HashMap<Arc<str>, arke_core::entry::CloudSync>,
+    entry: &Entry,
+) -> (bool, Option<arke_core::entry::CloudSync>, Option<String>) {
+    match ts_ctx {
+        Some(ctx) => {
+            let (s, tip) = ctx.item_badge(entry);
+            (true, s, tip)
+        }
+        None => (in_cloud, sync.get(&entry.name).copied(), None),
+    }
+}
+
+impl Explorer {
     /// Thumbnails or system icons for visible items (once loaded), and hand the visible range plus
     /// a page ahead and a page back to the media cache.
     pub(crate) fn media_for(
@@ -627,6 +638,12 @@ impl Explorer {
     ) -> Vec<Option<Arc<RenderImage>>> {
         self.folder_sizes_shown(entries, range.clone(), cx);
         self.cloud_items_shown(entries, range.clone(), cx);
+        crate::tinysync_store::probe_visible_subfolders(
+            self.current_path(),
+            entries,
+            range.clone(),
+            cx,
+        );
         let Some(dir) = self.current_path().map(Path::to_path_buf) else {
             return Vec::new();
         };

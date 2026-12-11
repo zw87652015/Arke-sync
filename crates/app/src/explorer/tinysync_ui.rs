@@ -222,9 +222,7 @@ impl Explorer {
                 if pair_id.is_empty() {
                     pair_id.clone_from(&pair.id);
                 }
-                let logical_rel = strip_stub_suffix(&rel_stub)
-                    .unwrap_or(&rel_stub)
-                    .to_owned();
+                let logical_rel = strip_stub_suffix(&rel_stub).unwrap_or(&rel_stub).to_owned();
                 stub_rels.push((src.clone(), logical_rel));
             }
         }
@@ -251,9 +249,7 @@ impl Explorer {
         let Some(ctx) = TinySyncState::get(cx).pair_at(dir) else {
             return;
         };
-        let groups = ctx
-            .summary
-            .map_or_default(|s| s.pending_delete_groups);
+        let groups = ctx.summary.map_or_default(|s| s.pending_delete_groups);
         if groups.is_empty() {
             return;
         }
@@ -526,7 +522,10 @@ impl Explorer {
     }
 
     /// Renders the active TinySync modal dialog, if any.
-    #[expect(clippy::too_many_lines, reason = "dispatches the five cohesive TinySync dialogs")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatches the five cohesive TinySync dialogs"
+    )]
     pub(super) fn render_tinysync_dialog(
         &mut self,
         _window: &mut Window,
@@ -623,18 +622,22 @@ impl Explorer {
                 if show_daemon {
                     let view_daemon = cx.entity();
                     dlg = dlg.child(
-                        Checkbox::new("ts-hydrate-daemon", t!("tinysync.also_start_daemon"), daemon)
-                            .key_stop()
-                            .on_toggle(move |next, _, cx| {
-                                view_daemon.update(cx, |this, cx| {
-                                    if let Some(ActiveDialog::Hydrate { start_daemon, .. }) =
-                                        this.tinysync_ui.open.as_mut()
-                                    {
-                                        *start_daemon = next;
-                                        cx.notify();
-                                    }
-                                });
-                            }),
+                        Checkbox::new(
+                            "ts-hydrate-daemon",
+                            t!("tinysync.also_start_daemon"),
+                            daemon,
+                        )
+                        .key_stop()
+                        .on_toggle(move |next, _, cx| {
+                            view_daemon.update(cx, |this, cx| {
+                                if let Some(ActiveDialog::Hydrate { start_daemon, .. }) =
+                                    this.tinysync_ui.open.as_mut()
+                                {
+                                    *start_daemon = next;
+                                    cx.notify();
+                                }
+                            });
+                        }),
                     );
                 }
 
@@ -710,8 +713,7 @@ impl Explorer {
                             let Some(next_follow) = taken_follow else {
                                 return;
                             };
-                            let rels: Vec<String> =
-                                stubs.iter().map(|(_, r)| r.clone()).collect();
+                            let rels: Vec<String> = stubs.iter().map(|(_, r)| r.clone()).collect();
                             let weak = cx.weak_entity();
                             let stubs_map = stubs.clone();
                             let next_op = op_for_dl.clone();
@@ -1020,21 +1022,19 @@ impl Explorer {
                             .gap(theme::s_8())
                             .children(cards),
                     )
-                    .buttons(
-                        DialogButtons::new(
-                            Button::new("ts-conf-cancel", t!("dialog.cancel")).on_click(
-                                cx.listener(|this, _, window, cx| {
-                                    this.close_tinysync_dialog(window, cx);
-                                }),
-                            ),
-                            Button::new("ts-conf-newer", t!("tinysync.keep_all_newer")).on_click(
-                                cx.listener(move |this, _, window, cx| {
-                                    this.close_tinysync_dialog(window, cx);
-                                    resolve_conflicts(cx, &pid_bulk, bulk_resolutions.clone());
-                                }),
-                            ),
+                    .buttons(DialogButtons::new(
+                        Button::new("ts-conf-cancel", t!("dialog.cancel")).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                this.close_tinysync_dialog(window, cx);
+                            },
+                        )),
+                        Button::new("ts-conf-newer", t!("tinysync.keep_all_newer")).on_click(
+                            cx.listener(move |this, _, window, cx| {
+                                this.close_tinysync_dialog(window, cx);
+                                resolve_conflicts(cx, &pid_bulk, bulk_resolutions.clone());
+                            }),
                         ),
-                    )
+                    ))
                     .into_any_element(),
                 )
             }
@@ -1167,9 +1167,8 @@ fn render_conflict_row(
                 .items_center()
                 .gap(theme::s_6())
                 .child(
-                    Button::new(("ts-conf-cur", ix), t!("tinysync.keep_current")).on_click(
-                        make_choice("KeepCurrent", pair_id, &item.conflict_rel_path),
-                    ),
+                    Button::new(("ts-conf-cur", ix), t!("tinysync.keep_current"))
+                        .on_click(make_choice("KeepCurrent", pair_id, &item.conflict_rel_path)),
                 )
                 .child(
                     Button::new(("ts-conf-copy", ix), t!("tinysync.keep_conflict_copy")).on_click(
@@ -1177,9 +1176,8 @@ fn render_conflict_row(
                     ),
                 )
                 .child(
-                    Button::new(("ts-conf-both", ix), t!("tinysync.keep_both")).on_click(
-                        make_choice("KeepBoth", pair_id, &item.conflict_rel_path),
-                    ),
+                    Button::new(("ts-conf-both", ix), t!("tinysync.keep_both"))
+                        .on_click(make_choice("KeepBoth", pair_id, &item.conflict_rel_path)),
                 ),
         )
         .into_any_element()

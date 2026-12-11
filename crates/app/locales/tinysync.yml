@@ -12,6 +12,7 @@ op.download:
   ru: "Скачать"
   fr: "Télécharger"
   ko: "다운로드"
+  th: "ดาวน์โหลด"
 
 op.sync:
   en: "Sync"
@@ -24,6 +25,7 @@ op.sync:
   ru: "Синхронизировать"
   fr: "Synchroniser"
   ko: "동기화"
+  th: "ซิงค์"
 
 dialog.cancel:
   en: "Cancel"
@@ -36,6 +38,7 @@ dialog.cancel:
   ru: "Отмена"
   fr: "Annuler"
   ko: "취소"
+  th: "ยกเลิก"
 
 dialog.close:
   en: "Close"
@@ -48,6 +51,7 @@ dialog.close:
   ru: "Закрыть"
   fr: "Fermer"
   ko: "닫기"
+  th: "ปิด"
 
 cloud.local_only:
   en: "Kept on this device only (not uploaded)"
@@ -60,6 +64,7 @@ cloud.local_only:
   ru: "Хранится только на этом устройстве (не загружается)"
   fr: "Conservé sur cet appareil uniquement (non téléversé)"
   ko: "이 기기에만 보관됨(업로드 안 함)"
+  th: "เก็บไว้ในอุปกรณ์นี้เท่านั้น (ไม่อัปโหลด)"
 
 cloud.local_dirty:
   en: "Available on this device (pending sync)"
@@ -72,6 +77,7 @@ cloud.local_dirty:
   ru: "Доступно на этом устройстве (ожидает синхронизации)"
   fr: "Disponible sur cet appareil (synchronisation en attente)"
   ko: "이 기기에서 사용 가능(동기화 대기 중)"
+  th: "พร้อมใช้งานบนอุปกรณ์นี้ (รอการซิงค์)"
 
 cloud.remote_device:
   en: "Stored only on %{machine}"
@@ -84,6 +90,7 @@ cloud.remote_device:
   ru: "Хранится только на %{machine}"
   fr: "Stocké uniquement sur %{machine}"
   ko: "%{machine}에만 저장됨"
+  th: "จัดเก็บไว้บน %{machine} เท่านั้น"
 
 cloud.conflict:
   en: "Sync conflict requires resolution"
@@ -96,6 +103,7 @@ cloud.conflict:
   ru: "Требуется разрешить конфликт синхронизации"
   fr: "Un conflit de synchronisation doit être résolu"
   ko: "동기화 충돌 해결 필요"
+  th: "พบความขัดแย้งของการซิงค์ที่ต้องแก้ไข"
 
 cloud.sync_failed:
   en: "Not synced: %{reason}"
@@ -108,42 +116,46 @@ cloud.sync_failed:
   ru: "Не синхронизировано: %{reason}"
   fr: "Non synchronisé : %{reason}"
   ko: "동기화되지 않음: %{reason}"
+  th: "ไม่ได้ซิงค์: %{reason}"
 
 cloud.rule_keep:
   en: "Rule: Always keep on this device"
-  zh-TW: "規則：一律保留在此裝置上"
-  zh-CN: "规则：始终保留在此设备上"
+  zh-TW: "規則：始終保留在本機"
+  zh-CN: "规则：始终保留在本机"
   de: "Regel: Immer auf diesem Gerät behalten"
   es: "Regla: Mantener siempre en este dispositivo"
   pt-BR: "Regra: Manter sempre neste dispositivo"
-  ja: "ルール: このデバイス上に常に保持する"
+  ja: "ルール: このデバイスに常に保持"
   ru: "Правило: всегда хранить на этом устройстве"
   fr: "Règle : toujours conserver sur cet appareil"
   ko: "규칙: 항상 이 기기에 유지"
+  th: "กฎ: เก็บไว้ในอุปกรณ์นี้เสมอ"
 
 cloud.rule_online:
-  en: "Rule: Available when online"
-  zh-TW: "規則：連線時可用"
-  zh-CN: "规则：仅联机可用"
-  de: "Regel: Online verfügbar"
-  es: "Regla: Disponible con conexión"
-  pt-BR: "Regra: Disponível quando conectado"
-  ja: "ルール: オンライン時に利用可能"
-  ru: "Правило: доступно при подключении"
-  fr: "Règle : disponible en ligne"
-  ko: "규칙: 온라인 전용"
+  en: "Rule: Download on demand (save local space)"
+  zh-TW: "規則：按需下載（省本機空間）"
+  zh-CN: "规则：按需下载（省本机空间）"
+  de: "Regel: Bei Bedarf herunterladen (Speicher sparen)"
+  es: "Regla: Descargar bajo demanda (ahorrar espacio)"
+  pt-BR: "Regra: Baixar sob demanda (economizar espaço)"
+  ja: "ルール: オンデマンドでダウンロード（容量を節約）"
+  ru: "Правило: скачивать по требованию (экономия места)"
+  fr: "Règle : télécharger à la demande (économiser l'espace)"
+  ko: "규칙: 필요할 때 다운로드(용량 절약)"
+  th: "กฎ: ดาวน์โหลดเมื่อต้องการ (ประหยัดพื้นที่เครื่อง)"
 
 cloud.rule_local_only:
-  en: "Rule: Keep on this device only"
-  zh-TW: "規則：僅保存在此裝置上"
-  zh-CN: "规则：仅保存在此设备上"
+  en: "Rule: Keep on this device only (do not upload)"
+  zh-TW: "規則：僅存本機（不上傳遠端）"
+  zh-CN: "规则：仅存本机（不上传远端）"
   de: "Regel: Nur auf diesem Gerät behalten"
   es: "Regla: Mantener solo en este dispositivo"
   pt-BR: "Regra: Manter apenas neste dispositivo"
-  ja: "ルール: このデバイスのみに保持"
+  ja: "ルール: このデバイスのみに保持（アップロードしない）"
   ru: "Правило: хранить только на этом устройстве"
   fr: "Règle : conserver uniquement sur cet appareil"
   ko: "규칙: 이 기기에만 보관"
+  th: "กฎ: เก็บไว้ในอุปกรณ์นี้เท่านั้น (ไม่อัปโหลด)"
 
 tinysync.other_device:
   en: "another device"
@@ -156,6 +168,7 @@ tinysync.other_device:
   ru: "другом устройстве"
   fr: "un autre appareil"
   ko: "다른 기기"
+  th: "อุปกรณ์อื่น"
 
 tinysync.stored_at:
   en: "Stored at %{path}"
@@ -168,6 +181,7 @@ tinysync.stored_at:
   ru: "Хранится в %{path}"
   fr: "Stocké dans %{path}"
   ko: "저장 위치: %{path}"
+  th: "จัดเก็บอยู่ที่ %{path}"
 
 tinysync.prompt_title:
   en: "Download \"%{name}\"?"
@@ -180,6 +194,7 @@ tinysync.prompt_title:
   ru: "Скачать «%{name}»?"
   fr: "Télécharger « %{name} » ?"
   ko: "\"%{name}\" 파일을 다운로드하시겠습니까?"
+  th: "ดาวน์โหลด \"%{name}\" หรือไม่?"
 
 tinysync.download:
   en: "Download"
@@ -192,6 +207,7 @@ tinysync.download:
   ru: "Скачать"
   fr: "Télécharger"
   ko: "다운로드"
+  th: "ดาวน์โหลด"
 
 tinysync.download_and_preview:
   en: "Download and preview"
@@ -204,6 +220,7 @@ tinysync.download_and_preview:
   ru: "Скачать и просмотреть"
   fr: "Télécharger et prévisualiser"
   ko: "다운로드 후 미리 보기"
+  th: "ดาวน์โหลดและแสดงตัวอย่าง"
 
 tinysync.download_and_open:
   en: "Download and open"
@@ -216,6 +233,7 @@ tinysync.download_and_open:
   ru: "Скачать и открыть"
   fr: "Télécharger et ouvrir"
   ko: "다운로드 후 열기"
+  th: "ดาวน์โหลดและเปิด"
 
 tinysync.download_only:
   en: "Download only"
@@ -228,6 +246,7 @@ tinysync.download_only:
   ru: "Только скачать"
   fr: "Télécharger uniquement"
   ko: "다운로드만"
+  th: "ดาวน์โหลดเท่านั้น"
 
 tinysync.also_start_daemon:
   en: "Also start background auto-sync"
@@ -240,6 +259,7 @@ tinysync.also_start_daemon:
   ru: "Также запустить фоновую автосинхронизацию"
   fr: "Démarrer aussi la synchronisation automatique en arrière-plan"
   ko: "백그라운드 자동 동기화도 함께 시작"
+  th: "เริ่มการซิงค์อัตโนมัติในเบื้องหลังด้วย"
 
 tinysync.status_synced:
   en: "Synced"
@@ -252,6 +272,7 @@ tinysync.status_synced:
   ru: "Синхронизировано"
   fr: "Synchronisé"
   ko: "동기화됨"
+  th: "ซิงค์แล้ว"
 
 tinysync.status_syncing:
   en: "Syncing…"
@@ -264,6 +285,7 @@ tinysync.status_syncing:
   ru: "Синхронизация…"
   fr: "Synchronisation…"
   ko: "동기화 중…"
+  th: "กำลังซิงค์…"
 
 tinysync.status_offline:
   en: "Remote offline"
@@ -276,6 +298,7 @@ tinysync.status_offline:
   ru: "Удалённая папка недоступна"
   fr: "Emplacement distant hors ligne"
   ko: "원격 오프라인"
+  th: "ปลายทางออฟไลน์"
 
 tinysync.status_stopped:
   en: "Auto-sync off"
@@ -288,6 +311,7 @@ tinysync.status_stopped:
   ru: "Синхронизация не запущена"
   fr: "Synchronisation arrêtée"
   ko: "동기화 꺼짐"
+  th: "ปิดการซิงค์อัตโนมัติ"
 
 tinysync.rule_menu:
   en: "Sync rules"
@@ -300,35 +324,155 @@ tinysync.rule_menu:
   ru: "Правила синхронизации"
   fr: "Règles de synchronisation"
   ko: "동기화 규칙"
+  th: "กฎการซิงค์"
 
-tinysync.rule_upload_remote:
-  en: "Sync to remote folder"
-  zh-TW: "同步到遠端"
-  zh-CN: "同步到远端"
-  de: "Mit Remote-Ordner synchronisieren"
-  es: "Sincronizar con la carpeta remota"
-  pt-BR: "Sincronizar com a pasta remota"
-  ja: "リモートに同期する"
-  ru: "Синхронизировать с удалённой папкой"
-  fr: "Synchroniser vers le dossier distant"
-  ko: "원격 폴더에 동기화"
+tinysync.rule_keep_local:
+  en: "Always keep on this device"
+  zh-TW: "始終保留在本機"
+  zh-CN: "始终保留在本机"
+  de: "Immer auf diesem Gerät behalten"
+  es: "Mantener siempre en este dispositivo"
+  pt-BR: "Manter sempre neste dispositivo"
+  ja: "常にこのデバイスに保持"
+  ru: "Всегда хранить на этом устройстве"
+  fr: "Toujours conserver sur cet appareil"
+  ko: "항상 이 기기에 유지"
+  th: "เก็บไว้ในอุปกรณ์นี้เสมอ"
 
-tinysync.rule_keep_device_only:
-  en: "Keep on this device only"
-  zh-TW: "僅保存在此裝置上"
-  zh-CN: "仅保存在此设备上"
-  de: "Nur auf diesem Gerät behalten"
-  es: "Mantener solo en este dispositivo"
-  pt-BR: "Manter apenas neste dispositivo"
-  ja: "このデバイスのみに保存する"
-  ru: "Хранить только на этом устройстве"
-  fr: "Conserver uniquement sur cet appareil"
+tinysync.rule_on_demand:
+  en: "Download on demand (save local space)"
+  zh-TW: "按需下載（省本機空間）"
+  zh-CN: "按需下载（省本机空间）"
+  de: "Bei Bedarf herunterladen (Speicher sparen)"
+  es: "Descargar bajo demanda (ahorrar espacio)"
+  pt-BR: "Baixar sob demanda (economizar espaço)"
+  ja: "オンデマンドでダウンロード（容量を節約）"
+  ru: "Скачивать по требованию (экономия места)"
+  fr: "Télécharger à la demande (économiser l'espace)"
+  ko: "필요할 때 다운로드(용량 절약)"
+  th: "ดาวน์โหลดเมื่อต้องการ (ประหยัดพื้นที่เครื่อง)"
+
+tinysync.rule_local_only:
+  en: "Keep on this device only (do not upload)"
+  zh-TW: "僅存本機（不上傳遠端）"
+  zh-CN: "仅存本机（不上传远端）"
+  de: "Nur auf diesem Gerät speichern (nicht hochladen)"
+  es: "Guardar solo en este dispositivo (no subir)"
+  pt-BR: "Manter apenas neste dispositivo (não enviar)"
+  ja: "このデバイスのみに保存（アップロードしない）"
+  ru: "Хранить только на этом устройстве (не загружать)"
+  fr: "Conserver sur cet appareil uniquement (ne pas téléverser)"
+  ko: "이 기기에만 보관(업로드 안 함)"
+  th: "เก็บไว้ในอุปกรณ์นี้เท่านั้น (ไม่อัปโหลด)"
+
+tinysync.mode_keep_local:
+  en: "Always keep on this device"
+  zh-TW: "始終保留在本機"
+  zh-CN: "始终保留在本机"
+  de: "Immer auf diesem Gerät behalten"
+  es: "Mantener siempre aquí"
+  pt-BR: "Manter sempre neste dispositivo"
+  ja: "常にこのデバイスに保持"
+  ru: "Всегда на устройстве"
+  fr: "Toujours sur cet appareil"
+  ko: "항상 이 기기에 유지"
+  th: "เก็บไว้ในอุปกรณ์นี้เสมอ"
+
+tinysync.mode_on_demand:
+  en: "Download on demand"
+  zh-TW: "按需下載"
+  zh-CN: "按需下载"
+  de: "Bei Bedarf herunterladen"
+  es: "Descargar bajo demanda"
+  pt-BR: "Baixar sob demanda"
+  ja: "オンデマンド"
+  ru: "По требованию"
+  fr: "À la demande"
+  ko: "필요할 때 다운로드"
+  th: "ดาวน์โหลดเมื่อต้องการ"
+
+tinysync.mode_local_only:
+  en: "This device only"
+  zh-TW: "僅存本機"
+  zh-CN: "仅存本机"
+  de: "Nur dieses Gerät"
+  es: "Solo este dispositivo"
+  pt-BR: "Apenas este dispositivo"
+  ja: "このデバイスのみ"
+  ru: "Только это устройство"
+  fr: "Cet appareil uniquement"
   ko: "이 기기에만 보관"
+  th: "อุปกรณ์นี้เท่านั้น"
+
+tinysync.tip_online_file:
+  en: "Not downloaded yet (stored remotely; double-click to download)"
+  zh-TW: "尚未下載到本機（完整檔案在遠端，雙擊即可下載）"
+  zh-CN: "尚未下载到本机（完整文件在远端，双击即可下载）"
+  de: "Noch nicht heruntergeladen (Doppelklick zum Herunterladen)"
+  es: "Aún no descargado (doble clic para descargar)"
+  pt-BR: "Ainda não baixado (clique duas vezes para baixar)"
+  ja: "未ダウンロード（ダブルクリックでダウンロード）"
+  ru: "Ещё не скачано (дважды щёлкните, чтобы скачать)"
+  fr: "Non téléchargé (double-cliquez pour télécharger)"
+  ko: "아직 다운로드되지 않음(두 번 클릭하여 다운로드)"
+  th: "ยังไม่ได้ดาวน์โหลด (จัดเก็บที่ปลายทาง ดับเบิลคลิกเพื่อดาวน์โหลด)"
+
+tinysync.tip_online_folder:
+  en: "Download on demand (no local disk space used)"
+  zh-TW: "按需下載（資料夾內未佔用本機空間）"
+  zh-CN: "按需下载（文件夹内未占用本机空间）"
+  de: "Bei Bedarf herunterladen (belegt keinen lokalen Speicher)"
+  es: "Descargar bajo demanda (no ocupa espacio local)"
+  pt-BR: "Baixar sob demanda (sem ocupar espaço local)"
+  ja: "オンデマンド（ローカル容量を使用していません）"
+  ru: "По требованию (не занимает место на диске)"
+  fr: "À la demande (aucun espace local utilisé)"
+  ko: "필요할 때 다운로드(로컬 공간 사용 안 함)"
+  th: "ดาวน์โหลดเมื่อต้องการ (ไม่ใช้พื้นที่ในเครื่อง)"
+
+tinysync.tip_hydrated_file:
+  en: "Downloaded on this device (right-click \"Free up space\" when done)"
+  zh-TW: "已下載到本機（右鍵可點「釋放空間」騰出硬碟）"
+  zh-CN: "已下载到本机（右键可点“释放空间”腾出硬盘）"
+  de: "Auf diesem Gerät heruntergeladen (Rechtsklick › Speicherplatz freigeben)"
+  es: "Descargado en este dispositivo (clic derecho › Liberar espacio)"
+  pt-BR: "Baixado neste dispositivo (clique direito › Liberar espaço)"
+  ja: "ダウンロード済み（右クリック「空き領域を増やす」で解放可能）"
+  ru: "Скачано на устройство (ПКМ › Освободить место)"
+  fr: "Téléchargé sur cet appareil (clic droit › Libérer de l'espace)"
+  ko: "이 기기에 다운로드됨(우클릭 › 공간 확보 가능)"
+  th: "ดาวน์โหลดไว้ในอุปกรณ์นี้แล้ว (คลิกขวา \"เพิ่มพื้นที่ว่าง\" เมื่อใช้งานเสร็จ)"
+
+tinysync.tip_hydrated_folder:
+  en: "Contains downloaded files on this device (right-click \"Free up space\" to clear)"
+  zh-TW: "包含已下載到本機的檔案（右鍵可點「釋放空間」）"
+  zh-CN: "包含已下载到本机的文件（右键可点“释放空间”）"
+  de: "Enthält heruntergeladene Dateien (Rechtsklick › Speicherplatz freigeben)"
+  es: "Contiene archivos descargados (clic derecho › Liberar espacio)"
+  pt-BR: "Contém arquivos baixados (clique direito › Liberar espaço)"
+  ja: "ダウンロード済みのファイルを含みます（右クリックで解放可能）"
+  ru: "Содержит скачанные файлы (ПКМ › Освободить место)"
+  fr: "Contient des fichiers téléchargés (clic droit › Libérer de l'espace)"
+  ko: "다운로드된 파일 포함(우클릭 › 공간 확보 가능)"
+  th: "มีไฟล์ที่ดาวน์โหลดไว้ในอุปกรณ์นี้ (คลิกขวา \"เพิ่มพื้นที่ว่าง\" เพื่อล้าง)"
+
+tinysync.tip_pinned:
+  en: "Always kept on this device"
+  zh-TW: "始終保留在本機"
+  zh-CN: "始终保留在本机"
+  de: "Immer auf diesem Gerät behalten"
+  es: "Siempre disponible en este dispositivo"
+  pt-BR: "Sempre mantido neste dispositivo"
+  ja: "常にこのデバイスに保持"
+  ru: "Всегда хранится на этом устройстве"
+  fr: "Toujours conservé sur cet appareil"
+  ko: "항상 이 기기에 유지됨"
+  th: "เก็บไว้ในอุปกรณ์นี้เสมอ"
 
 tinysync.rule_inherit:
   en: "Follow parent folder (current: %{value})"
-  zh-TW: "遵循上層資料夾（目前：%{value}）"
-  zh-CN: "遵循父文件夹（当前：%{value}）"
+  zh-TW: "跟隨上層目錄（目前：%{value}）"
+  zh-CN: "跟随上级目录（当前：%{value}）"
   de: "Übergeordnetem Ordner folgen (aktuell: %{value})"
   es: "Seguir carpeta principal (actual: %{value})"
   pt-BR: "Seguir pasta pai (atual: %{value})"
@@ -336,6 +480,7 @@ tinysync.rule_inherit:
   ru: "Наследовать от родительской папки (сейчас: %{value})"
   fr: "Suivre le dossier parent (actuel : %{value})"
   ko: "상위 폴더 따르기(현재: %{value})"
+  th: "ตามโฟลเดอร์หลัก (ปัจจุบัน: %{value})"
 
 tinysync.sync_now:
   en: "Sync now"
@@ -348,6 +493,7 @@ tinysync.sync_now:
   ru: "Синхронизировать сейчас"
   fr: "Synchroniser maintenant"
   ko: "지금 동기화"
+  th: "ซิงค์ทันที"
 
 tinysync.open_split_remote:
   en: "Open remote folder in split view"
@@ -360,6 +506,7 @@ tinysync.open_split_remote:
   ru: "Открыть удалённую папку в разделённом виде"
   fr: "Ouvrir le dossier distant en vue fractionnée"
   ko: "분할 보기로 원격 폴더 열기"
+  th: "เปิดโฟลเดอร์ปลายทางในมุมมองแบ่งจอ"
 
 tinysync.open_versions:
   en: "View version history"
@@ -372,6 +519,7 @@ tinysync.open_versions:
   ru: "Просмотреть историю версий"
   fr: "Afficher l'historique des versions"
   ko: "버전 기록 보기"
+  th: "ดูประวัติเวอร์ชัน"
 
 tinysync.bar_rules_paused:
   en: "Sync rules changed — auto-sync is paused until applied"
@@ -384,6 +532,7 @@ tinysync.bar_rules_paused:
   ru: "Правила изменены — автосинхронизация приостановлена"
   fr: "Règles modifiées — synchronisation automatique en pause"
   ko: "동기화 규칙 변경됨 — 적용 전까지 자동 동기화 일시 중지"
+  th: "กฎการซิงค์มีการเปลี่ยนแปลง — หยุดซิงค์อัตโนมัติชั่วคราวจนกว่าจะนำไปใช้"
 
 tinysync.bar_pending_deletes:
   en: "%{count} local deletions waiting for confirmation"
@@ -396,6 +545,7 @@ tinysync.bar_pending_deletes:
   ru: "Локальные удаления ожидают подтверждения: %{count}"
   fr: "%{count} suppressions locales en attente de confirmation"
   ko: "로컬 삭제 %{count}개 확인 대기 중"
+  th: "การลบในเครื่อง %{count} รายการรอการยืนยัน"
 
 tinysync.bar_conflicts:
   en: "%{count} sync conflicts need resolution"
@@ -408,6 +558,7 @@ tinysync.bar_conflicts:
   ru: "Конфликты синхронизации требуют решения: %{count}"
   fr: "%{count} conflits de synchronisation à résoudre"
   ko: "동기화 충돌 %{count}개 해결 필요"
+  th: "ความขัดแย้งของการซิงค์ %{count} รายการต้องได้รับการแก้ไข"
 
 tinysync.bar_identity_missing:
   en: "Sync folder marker missing — auto-sync paused to protect files"
@@ -420,6 +571,7 @@ tinysync.bar_identity_missing:
   ru: "Отсутствует маркер папки — синхронизация приостановлена для защиты данных"
   fr: "Marqueur du dossier manquant — synchronisation en pause par sécurité"
   ko: "동기화 폴더 식별자 누락 — 파일 보호를 위해 일시 중지됨"
+  th: "ไม่พบตัวระบุโฟลเดอร์ซิงค์ — หยุดซิงค์อัตโนมัติชั่วคราวเพื่อปกป้องไฟล์"
 
 tinysync.bar_safety_paused:
   en: "Safety brake paused %{count} mass deletions"
@@ -432,6 +584,7 @@ tinysync.bar_safety_paused:
   ru: "Защита приостановила массовое удаление (%{count})"
   fr: "Frein de sécurité : %{count} suppressions massives suspendues"
   ko: "안전 제동으로 대량 삭제 %{count}개 일시 중지됨"
+  th: "ระบบความปลอดภัยหยุดการลบจำนวนมาก %{count} รายการไว้ชั่วคราว"
 
 tinysync.btn_preview:
   en: "Preview changes"
@@ -444,6 +597,7 @@ tinysync.btn_preview:
   ru: "Просмотр изменений"
   fr: "Aperçu des modifications"
   ko: "변경 미리 보기"
+  th: "ดูตัวอย่างการเปลี่ยนแปลง"
 
 tinysync.btn_resume_auto:
   en: "Resume auto-sync"
@@ -456,6 +610,7 @@ tinysync.btn_resume_auto:
   ru: "Возобновить автосинхронизацию"
   fr: "Reprendre la synchronisation"
   ko: "자동 동기화 재개"
+  th: "ซิงค์อัตโนมัติต่อ"
 
 tinysync.btn_review_deletes:
   en: "Review…"
@@ -468,6 +623,7 @@ tinysync.btn_review_deletes:
   ru: "Проверить…"
   fr: "Vérifier…"
   ko: "검토…"
+  th: "ตรวจสอบ…"
 
 tinysync.btn_resolve_conflicts:
   en: "Resolve…"
@@ -480,6 +636,7 @@ tinysync.btn_resolve_conflicts:
   ru: "Разрешить…"
   fr: "Résoudre…"
   ko: "해결…"
+  th: "แก้ไข…"
 
 tinysync.btn_adopt_sync:
   en: "Re-adopt and sync"
@@ -492,18 +649,20 @@ tinysync.btn_adopt_sync:
   ru: "Принять заново и синхронизировать"
   fr: "Réadopter et synchroniser"
   ko: "다시 연결 후 동기화"
+  th: "เชื่อมต่อใหม่และซิงค์"
 
 tinysync.copy_guard_title:
-  en: "Online-only files in selection"
-  zh-TW: "選取項目包含僅連線檔案"
-  zh-CN: "所选项目包含仅联机文件"
-  de: "Auswahl enthält reine Online-Dateien"
-  es: "La selección incluye archivos solo en línea"
-  pt-BR: "A seleção contém arquivos somente online"
-  ja: "選択項目にオンライン専用ファイルが含まれています"
-  ru: "Выбраны файлы, доступные только онлайн"
-  fr: "La sélection contient des fichiers en ligne uniquement"
-  ko: "선택 항목에 온라인 전용 파일 포함됨"
+  en: "Undownloaded files in selection"
+  zh-TW: "選取項目包含尚未下載的檔案"
+  zh-CN: "所选项目包含尚未下载的文件"
+  de: "Auswahl enthält noch nicht heruntergeladene Dateien"
+  es: "La selección incluye archivos sin descargar"
+  pt-BR: "A seleção contém arquivos ainda não baixados"
+  ja: "選択項目に未ダウンロードのファイルが含まれています"
+  ru: "Выбраны ещё не скачанные файлы"
+  fr: "La sélection contient des fichiers non téléchargés"
+  ko: "선택 항목에 아직 다운로드되지 않은 파일 포함됨"
+  th: "มีไฟล์ที่ยังไม่ได้ดาวน์โหลดในรายการที่เลือก"
 
 tinysync.copy_guard_msg:
   en: "%{count} online-only items have not been downloaded to this device yet. Download their real contents before copying?"
@@ -516,6 +675,7 @@ tinysync.copy_guard_msg:
   ru: "Файлы только онлайн (%{count}) ещё не скачаны. Скачать их содержимое перед копированием?"
   fr: "%{count} éléments en ligne n'ont pas encore été téléchargés. Les télécharger avant de copier ?"
   ko: "온라인 전용 항목 %{count}개가 아직 다운로드되지 않았습니다. 다운로드한 뒤 복사하시겠습니까?"
+  th: "มีรายการแบบออนไลน์เท่านั้น %{count} รายการที่ยังไม่ได้ดาวน์โหลดลงในอุปกรณ์นี้ ต้องการดาวน์โหลดเนื้อหาจริงก่อนคัดลอกหรือไม่?"
 
 tinysync.download_then_copy:
   en: "Download then copy"
@@ -528,11 +688,12 @@ tinysync.download_then_copy:
   ru: "Скачать и копировать"
   fr: "Télécharger puis copier"
   ko: "다운로드 후 복사"
+  th: "ดาวน์โหลดแล้วคัดลอก"
 
 tinysync.skip_online_only:
-  en: "Skip online-only items"
-  zh-TW: "跳過僅連線檔案"
-  zh-CN: "跳过仅联机文件"
+  en: "Skip undownloaded items"
+  zh-TW: "跳過未下載的檔案"
+  zh-CN: "跳过未下载的文件"
   de: "Online-Dateien überspringen"
   es: "Omitir archivos solo en línea"
   pt-BR: "Ignorar itens somente online"
@@ -540,6 +701,7 @@ tinysync.skip_online_only:
   ru: "Пропустить файлы только онлайн"
   fr: "Ignorer les fichiers en ligne"
   ko: "온라인 전용 항목 건너뛰기"
+  th: "ข้ามรายการที่ยังไม่ได้ดาวน์โหลด"
 
 tinysync.deletes_title:
   en: "Confirm %{count} local deletions"
@@ -552,6 +714,7 @@ tinysync.deletes_title:
   ru: "Подтверждение локальных удалений (%{count})"
   fr: "Confirmer %{count} suppressions locales"
   ko: "로컬 삭제 %{count}개 확인"
+  th: "ยืนยันการลบในเครื่อง %{count} รายการ"
 
 tinysync.deletes_msg:
   en: "These items were deleted locally, while remote copies remain untouched. Choose whether to delete them from the remote folder or restore them locally."
@@ -564,6 +727,7 @@ tinysync.deletes_msg:
   ru: "Эти элементы были удалены локально, но сохранены в удалённой папке. Удалите их удалённо или восстановите локально."
   fr: "Ces éléments ont été supprimés localement mais restent intacts à distance. Choisissez de les supprimer du dossier distant ou de les restaurer."
   ko: "이 항목들은 로컬에서 삭제되었지만 원격 복사본은 그대로 남아 있습니다. 원격 폴더에서도 삭제할지 로컬로 복원할지 선택하세요."
+  th: "รายการเหล่านี้ถูกลบในเครื่องแล้ว แต่สำเนาปลายทางยังคงอยู่ เลือกว่าจะลบออกจากโฟลเดอร์ปลายทางหรือกู้คืนกลับมาในเครื่อง"
 
 tinysync.decide_later:
   en: "Decide later"
@@ -576,6 +740,7 @@ tinysync.decide_later:
   ru: "Решить позже"
   fr: "Décider plus tard"
   ko: "나중에 결정"
+  th: "ตัดสินใจภายหลัง"
 
 tinysync.delete_from_remote:
   en: "Delete from remote"
@@ -588,6 +753,7 @@ tinysync.delete_from_remote:
   ru: "Удалить из удалённой папки"
   fr: "Supprimer à distance"
   ko: "원격에서 삭제"
+  th: "ลบออกจากปลายทาง"
 
 tinysync.restore_local:
   en: "Restore to device"
@@ -600,6 +766,7 @@ tinysync.restore_local:
   ru: "Восстановить локально"
   fr: "Restaurer sur l'appareil"
   ko: "기기로 복원"
+  th: "กู้คืนลงในอุปกรณ์"
 
 tinysync.preview_title:
   en: "Sync plan preview"
@@ -612,6 +779,7 @@ tinysync.preview_title:
   ru: "Предпросмотр плана синхронизации"
   fr: "Aperçu du plan de synchronisation"
   ko: "동기화 계획 미리 보기"
+  th: "ตัวอย่างแผนการซิงค์"
 
 tinysync.preview_loading:
   en: "Analyzing folders…"
@@ -624,6 +792,7 @@ tinysync.preview_loading:
   ru: "Анализ папок…"
   fr: "Analyse des dossiers…"
   ko: "폴더 분석 중…"
+  th: "กำลังวิเคราะห์โฟลเดอร์…"
 
 tinysync.preview_summary:
   en: "%{count} planned actions · Download %{down} · Upload %{up}"
@@ -636,6 +805,7 @@ tinysync.preview_summary:
   ru: "Запланировано действий: %{count} · Скачивание %{down} · Загрузка %{up}"
   fr: "%{count} actions prévues · Téléchargement %{down} · Téléversement %{up}"
   ko: "예정된 작업 %{count}개 · 다운로드 %{down} · 업로드 %{up}"
+  th: "การดำเนินการที่วางแผนไว้ %{count} รายการ · ดาวน์โหลด %{down} · อัปโหลด %{up}"
 
 tinysync.conflicts_title:
   en: "Resolve %{count} sync conflicts"
@@ -648,6 +818,7 @@ tinysync.conflicts_title:
   ru: "Разрешение конфликтов синхронизации (%{count})"
   fr: "Résoudre %{count} conflits de synchronisation"
   ko: "동기화 충돌 %{count}개 해결"
+  th: "แก้ไขความขัดแย้งของการซิงค์ %{count} รายการ"
 
 tinysync.conflicts_msg:
   en: "Both copies were preserved without overwriting data. Pick which version to keep for each file."
@@ -660,6 +831,7 @@ tinysync.conflicts_msg:
   ru: "Обе копии сохранены без потери данных. Выберите нужную версию для каждого файла."
   fr: "Les deux copies ont été préservées sans écrasement. Choisissez la version à conserver pour chaque fichier."
   ko: "데이터 덮어쓰기 없이 두 복사본이 모두 보존되었습니다. 파일별로 유지할 버전을 선택하세요."
+  th: "ระบบเก็บทั้งสองสำเนาไว้โดยไม่เขียนทับข้อมูล เลือกเวอร์ชันที่ต้องการเก็บไว้สำหรับแต่ละไฟล์"
 
 tinysync.keep_all_newer:
   en: "Keep newer for all"
@@ -672,6 +844,7 @@ tinysync.keep_all_newer:
   ru: "Оставить более новые для всех"
   fr: "Tout conserver au plus récent"
   ko: "모두 최신 버전 유지"
+  th: "เก็บเวอร์ชันที่ใหม่กว่าทั้งหมด"
 
 tinysync.current_copy:
   en: "Current"
@@ -684,6 +857,7 @@ tinysync.current_copy:
   ru: "Текущий"
   fr: "Actuel"
   ko: "현재 파일"
+  th: "ไฟล์ปัจจุบัน"
 
 tinysync.keep_current:
   en: "Keep current"
@@ -696,6 +870,7 @@ tinysync.keep_current:
   ru: "Оставить текущий"
   fr: "Garder l'actuel"
   ko: "현재 버전 유지"
+  th: "เก็บเวอร์ชันปัจจุบัน"
 
 tinysync.keep_conflict_copy:
   en: "Use conflict copy"
@@ -708,6 +883,7 @@ tinysync.keep_conflict_copy:
   ru: "Использовать конфликтную копию"
   fr: "Utiliser la copie en conflit"
   ko: "충돌 복사본 사용"
+  th: "ใช้สำเนาที่ขัดแย้ง"
 
 tinysync.keep_both:
   en: "Keep both"
@@ -720,3 +896,4 @@ tinysync.keep_both:
   ru: "Оставить оба"
   fr: "Conserver les deux"
   ko: "둘 다 유지"
+  th: "เก็บทั้งคู่"

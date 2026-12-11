@@ -157,9 +157,10 @@ pub(crate) fn on_disk_of(entry: &Entry, details: FileDetails, cluster: u64) -> u
         return 0;
     }
     if entry.is_tinysync_stub() {
-        return details
-            .size_on_disk
-            .map_or_else(|| dirsize::round_to_clusters(256, cluster), |b| dirsize::round_to_clusters(b, cluster));
+        return details.size_on_disk.map_or_else(
+            || dirsize::round_to_clusters(256, cluster),
+            |b| dirsize::round_to_clusters(b, cluster),
+        );
     }
     // Windows gives the bytes stored (the file's own size unless it is compressed or sparse);
     // they take whole clusters, as File Explorer shows.

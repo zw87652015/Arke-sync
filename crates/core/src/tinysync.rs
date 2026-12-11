@@ -272,6 +272,22 @@ pub enum Placement {
     LocalOnly,
 }
 
+/// Unified single-choice sync rule presented in Arke's `Sync Rules ▸` menu.
+///
+/// Collapses the underlying `(OnDevice, UploadPolicy)` axes into the three mutually-exclusive
+/// real-world modes TinySync's planner actually executes (`Placement`), plus parent inheritance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncRuleChoice {
+    /// Keep full files on both this device and the remote folder (`Keep` + `Upload`).
+    KeepLocal,
+    /// Store full files remotely; free up local disk space on demand (`OnlineOnly` + `Upload`).
+    OnDemand,
+    /// Keep on this device only; never upload file content to remote (`Keep` + `DeviceOnly`).
+    LocalOnly,
+    /// Follow the parent folder's rule (clears explicit overrides on this path).
+    Inherit,
+}
+
 /// Where a resolved placeholder setting came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuleOrigin {
@@ -560,6 +576,29 @@ impl ZoneMap {
             Placement::Synced
         }
     }
+
+    /// Effective user-facing mode (`KeepLocal`, `OnDemand`, or `LocalOnly`) for `rel_path`.
+    pub fn effective_choice(&self, rel_path: &str) -> SyncRuleChoice {
+        if self.explain_upload(rel_path).value == UploadPolicy::DeviceOnly {
+            SyncRuleChoice::LocalOnly
+        } else if self.explain_on_device(rel_path).value == OnDevice::OnlineOnly {
+            SyncRuleChoice::OnDemand
+        } else {
+            SyncRuleChoice::KeepLocal
+        }
+    }
+
+    /// Menu radio selection for `rel_path`: `Inherit` when neither axis is set explicitly on this
+    /// exact item, otherwise its explicit mode.
+    pub fn explicit_choice(&self, rel_path: &str) -> SyncRuleChoice {
+        let on_dev = self.explain_on_device(rel_path);
+        let up = self.explain_upload(rel_path);
+        if !on_dev.explicit && !up.explicit {
+            SyncRuleChoice::Inherit
+        } else {
+            self.effective_choice(rel_path)
+        }
+    }
 }
 
 fn resolve_axis<T: Copy>(
@@ -616,10 +655,7 @@ fn resolve_axis<T: Copy>(
 }
 
 fn normalize_rel(rel: &str) -> String {
-    rel.trim()
-        .replace('/', "\\")
-        .trim_matches('\\')
-        .to_owned()
+    rel.trim().replace('/', "\\").trim_matches('\\').to_owned()
 }
 
 #[derive(Clone, Debug, Default)]
@@ -637,9 +673,7 @@ impl PatternSet {
                 continue;
             }
             let anchored = trimmed.starts_with('/') || trimmed.starts_with('\\');
-            let cleaned = trimmed
-                .trim_start_matches(['/', '\\'])
-                .replace('/', "\\");
+            let cleaned = trimmed.trim_start_matches(['/', '\\']).replace('/', "\\");
             if cleaned.is_empty() {
                 continue;
             }
@@ -897,7 +931,9 @@ impl PairStatusSummary {
 
     /// Parsed [`SystemTime`] of `last_success_utc`.
     pub fn last_success_time(&self) -> Option<SystemTime> {
-        self.last_success_utc.as_deref().and_then(parse_iso_timestamp)
+        self.last_success_utc
+            .as_deref()
+            .and_then(parse_iso_timestamp)
     }
 }
 
@@ -1198,10 +1234,28 @@ mod tests {
     fn parse_stub_and_enrich_folds_stale_stub_when_real_file_exists() {
         let fs = FakeFs::new();
         let dir = Path::new(r"D:\Docs");
-        let stub_a = Entry::new("sim.mph.tinysync-placeholder", EntryKind::File, 240, None, 0);
-        let stub_b = Entry::new("kept.pdf.tinysync-placeholder", EntryKind::File, 240, None, 0);
+        let stub_a = Entry::new(
+            "sim.mph.tinysync-placeholder",
+            EntryKind::File,
+            240,
+            None,
+            0,
+        );
+        let stub_b = Entry::new(
+            "kept.pdf.tinysync-placeholder",
+            EntryKind::File,
+            240,
+            None,
+            0,
+        );
         let real_b = Entry::new("kept.pdf", EntryKind::File, 4096, None, 0);
-        let fake_stub = Entry::new("manual.txt.tinysync-placeholder", EntryKind::File, 12, None, 0);
+        let fake_stub = Entry::new(
+            "manual.txt.tinysync-placeholder",
+            EntryKind::File,
+            12,
+            None,
+            0,
+        );
 
         fs.insert_dir(
             dir,
@@ -1228,7 +1282,11 @@ mod tests {
         let mut list = vec![stub_a, stub_b, real_b, fake_stub];
         enrich_entries(&*fs, dir, &mut list);
 
-        assert_eq!(list.len(), 3, "stale stub beside real kept.pdf must fold away");
+        assert_eq!(
+            list.len(),
+            3,
+            "stale stub beside real kept.pdf must fold away"
+        );
         assert_eq!(list[0].shown_name(), "sim.mph");
         assert_eq!(list[0].size, 8_589_934_592);
         assert_eq!(list[0].extension(), "mph");
@@ -1263,7 +1321,10 @@ mod tests {
         let zones = ZoneMap::new(&pair);
 
         // Deeper folder rule beats shallower folder rule.
-        assert_eq!(zones.explain_on_device(r"Docs\readme.md").value, OnDevice::Keep);
+        assert_eq!(
+            zones.explain_on_device(r"Docs\readme.md").value,
+            OnDevice::Keep
+        );
         assert_eq!(
             zones.explain_on_device(r"Docs\Archive\old.md").value,
             OnDevice::OnlineOnly

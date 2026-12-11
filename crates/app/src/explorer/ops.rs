@@ -2269,9 +2269,10 @@ impl Explorer {
             typed.push_str(&renaming.hidden_ext);
         }
         let new_name = typed.trim().to_owned();
-        let stub_entry = self
-            .view()
-            .is_some_and(|v| v.iter().any(|e| e.name == renaming.name && e.is_tinysync_stub()));
+        let stub_entry = self.view().is_some_and(|v| {
+            v.iter()
+                .any(|e| e.name == renaming.name && e.is_tinysync_stub())
+        });
         if !stub_entry
             && renaming.batch.len() <= 1
             && let Some(shown) = self.view().and_then(|v| {
