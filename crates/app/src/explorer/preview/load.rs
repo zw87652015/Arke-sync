@@ -489,7 +489,7 @@ pub(super) fn media_details_of(
 ) -> Option<arke_core::media_info::MediaDetails> {
     // After [`load`] on the same thread, so a `.ts` recording is known.
     if !matches!(known_kind(path, entry), FileKind::Video | FileKind::Audio)
-        || entry.is_cloud_placeholder()
+        || entry.is_online_placeholder()
         || entry.size == 0
         || arke_core::remote::is_remote(path)
     {
@@ -592,7 +592,7 @@ pub(super) fn load(
         // A frame, or an audio file's cover art, as in the icons view (made by Windows in the
         // thumbnail host). The picture's size is not the file's, so no dimensions are shown for
         // it ([`shows_pixel_size`]).
-        FileKind::Video | FileKind::Audio if size > 0 && !entry.is_cloud_placeholder() => shell
+        FileKind::Video | FileKind::Audio if size > 0 && !entry.is_online_placeholder() => shell
             .video_thumbnail(path, IMAGE_SIDE)
             .ok()
             .flatten()
@@ -709,7 +709,7 @@ impl PreviewPane {
         let sort = self.props.sort;
         let target = entry.clone();
         if file_kind(&entry) == FileKind::Pdf
-            && !entry.is_cloud_placeholder()
+            && !entry.is_online_placeholder()
             && let Some(render) = self
                 .previewer
                 .pdf_cache
@@ -731,8 +731,8 @@ impl PreviewPane {
             );
             return;
         }
-        if entry.is_cloud_placeholder() {
-            // OneDrive online-only: downloading on cursor hover would be alarming, so only on open.
+        if entry.is_online_placeholder() {
+            // Online-only placeholder: downloading on cursor hover would be alarming, so only on open.
             self.set_preview(
                 Some(Preview {
                     path,

@@ -652,7 +652,10 @@ impl HomePage {
             reveal: Rc::new(Cell::new(false)),
             search,
             _search: searched,
-            _redraw: crate::redraw::follow(crate::redraw::Stores::SETTINGS, cx),
+            _redraw: crate::redraw::follow(
+                crate::redraw::Stores::SETTINGS | crate::redraw::Stores::TINYSYNC,
+                cx,
+            ),
             drop_tab: None,
             cards_origin: None,
             said: None,

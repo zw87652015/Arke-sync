@@ -35,7 +35,7 @@ pub fn roaming_root() -> Option<PathBuf> {
 
 /// `%LOCALAPPDATA%` itself, for what lives outside Arke's folder, like other programs'
 /// install folders.
-pub(crate) fn local_root() -> Option<PathBuf> {
+pub fn local_root() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
 }
 
@@ -148,6 +148,21 @@ pub(crate) fn bin_usage_dir() -> Option<PathBuf> {
 /// folder falls back to the Windows folder).
 pub fn remote_cache_dir() -> PathBuf {
     std::env::temp_dir().join(APP_DIR).join("remote")
+}
+
+/// `%APPDATA%\TinySync\config.json` (never redirected by Arke's portable mode).
+pub fn tinysync_config_file() -> Option<PathBuf> {
+    roaming_root().map(|r| r.join("TinySync").join("config.json"))
+}
+
+/// `%LOCALAPPDATA%\TinySync\state`: per-pair `<pairId>.summary.json` files.
+pub fn tinysync_state_dir() -> Option<PathBuf> {
+    local_root().map(|r| r.join("TinySync").join("state"))
+}
+
+/// `%LOCALAPPDATA%\TinySync\install.json`: recorded paths to `TinySync.exe` and `tinysync.exe`.
+pub fn tinysync_install_file() -> Option<PathBuf> {
+    local_root().map(|r| r.join("TinySync").join("install.json"))
 }
 
 #[cfg(test)]

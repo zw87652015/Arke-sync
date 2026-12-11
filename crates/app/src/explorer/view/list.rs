@@ -424,7 +424,7 @@ impl Explorer {
         ix: usize,
         entry: &Entry,
         rename_input: Option<(Entity<TextInput>, Option<NameError>)>,
-        (in_cloud, sync): (bool, Option<arke_core::entry::CloudSync>),
+        (in_cloud, sync, sync_tip): (bool, Option<arke_core::entry::CloudSync>, Option<String>),
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let press: NamePress =
@@ -448,7 +448,7 @@ impl Explorer {
             .children(super::super::compare::compare_badge(
                 self.compare_mark(&entry.name),
             ))
-            .children(cloud_badge(ix, entry, in_cloud, sync))
+            .children(cloud_badge(ix, entry, in_cloud, sync, sync_tip))
     }
 
     /// A row's Name column: checkbox, tree lead, icon and name, as wide as the header's Name
@@ -477,7 +477,10 @@ impl Explorer {
             return Vec::new();
         };
         let cursor = self.cursor;
-        let in_cloud = self.current_path().is_some_and(|p| self.in_cloud(p));
+        let ts_ctx = self
+            .current_path()
+            .and_then(|p| crate::tinysync_store::TinySyncState::get(cx).pair_at(p));
+        let in_cloud = ts_ctx.is_some() || self.current_path().is_some_and(|p| self.in_cloud(p));
         let sync = self.cloud.snapshot();
         let shares = lists_shares(self.current_path());
         // Skip the cursor ring when the only selected item is the cursor, to avoid doubling the
@@ -550,7 +553,13 @@ impl Explorer {
                                 ix,
                                 entry,
                                 rename_input,
-                                (in_cloud, sync.get(&entry.name).copied()),
+                                match &ts_ctx {
+                                    Some(ctx) => {
+                                        let (s, tip) = ctx.item_badge(entry);
+                                        (true, s, tip)
+                                    }
+                                    None => (in_cloud, sync.get(&entry.name).copied(), None),
+                                },
                                 cx,
                             )),
                     )

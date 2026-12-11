@@ -189,6 +189,7 @@ impl Explorer {
                 .update(cx, |p, cx| p.render_quick_look(window, cx)),
             self.render_confirm(window, cx),
             self.render_conflicts(window, cx),
+            self.render_tinysync_dialog(window, cx),
         ]
         .into_iter()
         .flatten()
@@ -332,6 +333,7 @@ impl Render for Explorer {
                                     .flex_col()
                                     .flex_1()
                                     .min_w_0()
+                                    .children(self.render_tinysync_bar(cx))
                                     // Grid view has no columns, so no header. Also none while "this
                                     // PC" has no results (off, no text, still building).
                                     .when(

@@ -120,11 +120,14 @@ impl Explorer {
     /// For targets in cloud folders like OneDrive: whether all are "Always keep on this device".
     /// `None` if any isn't in a cloud folder, for search results, or on a Windows without the
     /// Cloud Files API (`cldapi.dll`).
-    pub(super) fn cloud_state(&self, targets: &[(PathBuf, bool)]) -> Option<bool> {
+    pub(super) fn cloud_state(&self, targets: &[(PathBuf, bool)], cx: &gpui::App) -> Option<bool> {
         if self.search.mode
             || targets.is_empty()
             || !crate::platform::sys::cloud_files_available()
             || !targets.iter().all(|(p, _)| self.in_cloud(p))
+            || self
+                .current_path()
+                .is_some_and(|dir| crate::tinysync_store::TinySyncState::get(cx).pair_at(dir).is_some())
         {
             return None;
         }
@@ -284,7 +287,6 @@ impl Explorer {
             )
         };
         let apps = open_with_list(&SettingsStore::global(cx).read(cx).settings);
-        let cloud = self.cloud_state(&targets);
         // A single folder can be added to or removed from whole-PC search (network: add, local:
         // exclude).
         let net_search = match targets.as_slice() {
@@ -308,9 +310,7 @@ impl Explorer {
             net_search,
             new_list.as_ref(),
         );
-        if let Some(kept) = cloud {
-            add_cloud_items(&mut entries, kept);
-        }
+        self.attach_cloud_or_tinysync(&mut entries, &targets, cx);
         // The order dragged to in Settings › Context menu (#263); the built-in one as built.
         if let Some(ranks) = order {
             entries =
@@ -1090,7 +1090,15 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             | C::SortBy(_)
             | C::SortDirection(_)
             | C::Refresh => Some("view"),
-            C::KeepOnDevice | C::FreeUpSpace => Some("cloud"),
+            C::KeepOnDevice
+            | C::FreeUpSpace
+            | C::TinySyncDownload
+            | C::TinySyncFreeUp
+            | C::TinySyncRuleOnDevice(_)
+            | C::TinySyncRuleUpload(_)
+            | C::TinySyncSyncNow
+            | C::TinySyncOpenSplit
+            | C::TinySyncOpenVersions => Some("cloud"),
             C::AddToShelf => Some("shelf"),
             C::MoveToNewFolder => Some("move_new_folder"),
             _ => None,
@@ -1135,6 +1143,13 @@ const fn local_only(command: &MenuCommand) -> bool {
             | C::Shell(_)
             | C::KeepOnDevice
             | C::FreeUpSpace
+            | C::TinySyncDownload
+            | C::TinySyncFreeUp
+            | C::TinySyncRuleOnDevice(_)
+            | C::TinySyncRuleUpload(_)
+            | C::TinySyncSyncNow
+            | C::TinySyncOpenSplit
+            | C::TinySyncOpenVersions
             | C::ChooseApp
             | C::NewShortcut
             | C::NewOfType(_)
@@ -1216,6 +1231,218 @@ fn add_cloud_items(entries: &mut Vec<MenuEntry>, kept: bool) {
         row.glyph = glyph_for(MenuCommand::FreeUpSpace);
     }
     entries.splice(at..at, [keep, free, MenuEntry::Separator]);
+}
+
+impl Explorer {
+    fn attach_cloud_or_tinysync(
+        &self,
+        entries: &mut Vec<MenuEntry>,
+        targets: &[(PathBuf, bool)],
+        cx: &gpui::App,
+    ) {
+        if let Some(kept) = self.cloud_state(targets, cx) {
+            add_cloud_items(entries, kept);
+        } else if !self.search.mode
+            && let Some(dir) = self.current_path()
+            && let Some(ctx) = crate::tinysync_store::TinySyncState::get(cx).pair_at(dir)
+        {
+            self.add_tinysync_items(entries, targets, &ctx);
+        }
+    }
+
+    /// Adds TinySync's context-menu actions and persistent rule submenu (strictly separating
+    /// one-off actions from `Sync Rules ▸` settings) when viewing a TinySync pair folder.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "builds folder and item TinySync actions and rule submenu cohesively"
+    )]
+    fn add_tinysync_items(
+        &self,
+        entries: &mut Vec<MenuEntry>,
+        targets: &[(PathBuf, bool)],
+        ctx: &crate::tinysync_store::PairFolderContext,
+    ) {
+        use MenuCommand as C;
+        use arke_core::tinysync::{OnDevice, SyncMode, UploadPolicy, logical_file_name};
+
+        if targets.is_empty() {
+            let mut rows = vec![
+                item(t!("tinysync.sync_now"), None, C::TinySyncSyncNow),
+                item(t!("tinysync.open_split_remote"), None, C::TinySyncOpenSplit),
+            ];
+            if crate::platform::sys::tinysync_versions_dir(
+                &ctx.pair.left,
+                &ctx.pair.id,
+                &ctx.rel_dir,
+            )
+            .is_some()
+            {
+                rows.push(item(t!("tinysync.open_versions"), None, C::TinySyncOpenVersions));
+            }
+            for row in &mut rows {
+                if let MenuEntry::Item(i) = row {
+                    i.glyph = glyph_for(i.command);
+                }
+            }
+            let at = entries
+                .iter()
+                .position(|e| matches!(e, MenuEntry::Item(i) if i.command == C::Properties))
+                .unwrap_or(entries.len());
+            rows.push(MenuEntry::Separator);
+            entries.splice(at..at, rows);
+            return;
+        }
+
+        let selected: Vec<arke_core::Entry> = self.view().map_or_default(|v| {
+            v.iter()
+                .filter(|e| self.selection.contains(&e.name))
+                .cloned()
+                .collect()
+        });
+        if selected.is_empty() {
+            return;
+        }
+
+        let mut rows: Vec<MenuEntry> = Vec::new();
+        let pair_id = ctx.pair.id_key();
+
+        if ctx.pair.mode == SyncMode::TwoWay {
+            let can_download = selected.iter().any(|e| {
+                e.is_dir_like()
+                    || (e.is_tinysync_stub()
+                        && !e
+                            .placeholder
+                            .as_ref()
+                            .is_some_and(|m| m.is_remote_device_marker(&pair_id)))
+            });
+            if can_download {
+                rows.push(item(t!("tinysync.download"), None, C::TinySyncDownload));
+            }
+
+            let any_local = selected.iter().any(|e| !e.is_tinysync_stub());
+            if any_local {
+                let can_free = selected.iter().any(|e| {
+                    !e.is_tinysync_stub()
+                        && (e.is_dir_like()
+                            || ctx.can_free_up(&ctx.child_rel(logical_file_name(&e.name))))
+                });
+                rows.push(item_if(
+                    can_free,
+                    lab("free", t!("menu.free_up_space")),
+                    None,
+                    C::TinySyncFreeUp,
+                ));
+            }
+
+            let rels: Vec<String> = selected
+                .iter()
+                .map(|e| ctx.child_rel(logical_file_name(&e.name)))
+                .collect();
+            let first_rel = rels.first().map_or("", String::as_str);
+
+            let all_keep = rels.iter().all(|r| {
+                let ex = ctx.zones.explain_on_device(r);
+                ex.explicit && ex.value == OnDevice::Keep
+            });
+            let all_online = rels.iter().all(|r| {
+                let ex = ctx.zones.explain_on_device(r);
+                ex.explicit && ex.value == OnDevice::OnlineOnly
+            });
+            let all_inherit_dev = rels.iter().all(|r| !ctx.zones.explain_on_device(r).explicit);
+            let parent_dev = ctx.parent_on_device_label(first_rel);
+
+            let all_upload = rels.iter().all(|r| {
+                let ex = ctx.zones.explain_upload(r);
+                ex.explicit && ex.value == UploadPolicy::Upload
+            });
+            let all_dev_only = rels.iter().all(|r| {
+                let ex = ctx.zones.explain_upload(r);
+                ex.explicit && ex.value == UploadPolicy::DeviceOnly
+            });
+            let all_inherit_up = rels.iter().all(|r| !ctx.zones.explain_upload(r).explicit);
+            let parent_up = ctx.parent_upload_label(first_rel);
+
+            let children = vec![
+                checked_item(
+                    lab("keep", t!("menu.keep_on_device")),
+                    None,
+                    C::TinySyncRuleOnDevice(Some(OnDevice::Keep)),
+                    all_keep,
+                ),
+                checked_item(
+                    t!("cloud.online_only"),
+                    None,
+                    C::TinySyncRuleOnDevice(Some(OnDevice::OnlineOnly)),
+                    all_online,
+                ),
+                checked_item(
+                    t!("tinysync.rule_inherit", value = parent_dev),
+                    None,
+                    C::TinySyncRuleOnDevice(None),
+                    all_inherit_dev,
+                ),
+                MenuEntry::Separator,
+                checked_item(
+                    t!("tinysync.rule_upload_remote"),
+                    None,
+                    C::TinySyncRuleUpload(Some(UploadPolicy::Upload)),
+                    all_upload,
+                ),
+                checked_item(
+                    t!("tinysync.rule_keep_device_only"),
+                    None,
+                    C::TinySyncRuleUpload(Some(UploadPolicy::DeviceOnly)),
+                    all_dev_only,
+                ),
+                checked_item(
+                    t!("tinysync.rule_inherit", value = parent_up),
+                    None,
+                    C::TinySyncRuleUpload(None),
+                    all_inherit_up,
+                ),
+            ];
+            rows.push(MenuEntry::Submenu {
+                label: t!("tinysync.rule_menu").into(),
+                access: None,
+                enabled: true,
+                icon: None,
+                glyph: Some(Icon::CloudPinned),
+                children,
+                shell: false,
+                lazy: None,
+                key: Some("cloud"),
+                pin: None,
+            });
+        }
+
+        if let [only] = selected.as_slice() {
+            let rel = ctx.child_rel(logical_file_name(&only.name));
+            if crate::platform::sys::tinysync_versions_dir(&ctx.pair.left, &ctx.pair.id, &rel)
+                .is_some()
+            {
+                rows.push(item(
+                    t!("tinysync.open_versions"),
+                    None,
+                    C::TinySyncOpenVersions,
+                ));
+            }
+        }
+
+        if rows.is_empty() {
+            return;
+        }
+        for row in &mut rows {
+            if let MenuEntry::Item(i) = row {
+                i.glyph = glyph_for(i.command);
+            }
+        }
+        rows.push(MenuEntry::Separator);
+        let at = entries
+            .iter()
+            .position(|e| matches!(e, MenuEntry::Item(i) if i.command == C::CopyPath))
+            .unwrap_or(entries.len());
+        entries.splice(at..at, rows);
+    }
 }
 
 fn more_options() -> MenuEntry {

@@ -65,6 +65,7 @@ impl Explorer {
                 cx.notify();
             }
             AppEvent::OpenFolder(path) => self.navigate(path, NavKind::New, cx),
+            AppEvent::AskTinySyncHydrate(path) => self.ask_tinysync_hydrate(path, cx),
             AppEvent::ShortcutTarget { target, token } => {
                 // Not when another folder was opened while a slow server answered.
                 if self.retry_token == token {

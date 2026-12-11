@@ -473,7 +473,7 @@ impl Properties {
 
     fn checksum_row(&self, cx: &mut Context<Self>) -> Option<CardRow> {
         self.single()
-            .filter(|r| !r.entry.is_dir_like() && !r.entry.is_cloud_placeholder())?;
+            .filter(|r| !r.entry.is_dir_like() && !r.entry.is_online_placeholder())?;
         // Calculate, Cancel and Copy take turns on one focus handle, so the keyboard stays on the
         // row as one replaces the other (#795).
         let focus = &self.hash_focus;

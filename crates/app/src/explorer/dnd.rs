@@ -467,14 +467,26 @@ impl DragPreview {
                 Self::stage_remote(paths, id, shelf, &source.read(cx).services.clone(), cx);
             }
         } else {
-            cx.set_global(PendingDragOut {
-                paths,
-                remote: None,
-                image: None,
-                shelf,
-                recycled: None,
-                id,
-            });
+            // Unhydrated `.tinysync-placeholder` stubs cannot be handed to external Windows apps
+            // as `CF_HDROP` JSON files; like mixed local/remote drags, only Arke takes them.
+            let out_paths: Vec<PathBuf> = paths
+                .into_iter()
+                .filter(|p| {
+                    p.file_name().is_none_or(|n| {
+                        arke_core::tinysync::strip_stub_suffix(&n.to_string_lossy()).is_none()
+                    })
+                })
+                .collect();
+            if !out_paths.is_empty() {
+                cx.set_global(PendingDragOut {
+                    paths: out_paths,
+                    remote: None,
+                    image: None,
+                    shelf,
+                    recycled: None,
+                    id,
+                });
+            }
         }
         if dragged.shelf.is_some() || dragged.parent_column {
             // Shelf items and a parent column's row: Windows' own icon for the first one, nothing
@@ -683,9 +695,9 @@ impl DragPreview {
             ),
         };
         let label = match paths.as_slice() {
-            [one] => one
-                .file_name()
-                .map_or_default(|n| n.to_string_lossy().into_owned()),
+            [one] => one.file_name().map_or_default(|n| {
+                arke_core::tinysync::logical_file_name(&n.to_string_lossy()).to_owned()
+            }),
             many => tn!("dnd.items", many.len()).into_owned(),
         };
         Self {

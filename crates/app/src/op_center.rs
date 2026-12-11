@@ -318,8 +318,11 @@ impl Job {
             }
             // Extractions and compressions wait in a queue of their own, which doesn't pause.
             JobState::Running if self.queued() => {
-                let paused =
-                    crate::op_queue::paused() && !matches!(self.verb, "op.extract" | "op.compress");
+                let paused = crate::op_queue::paused()
+                    && !matches!(
+                        self.verb,
+                        "op.extract" | "op.compress" | "op.sync" | "op.download"
+                    );
                 let place = self.progress.queue_place.load(Ordering::Relaxed);
                 let total = self.progress.queue_total.load(Ordering::Relaxed);
                 // Alone in the line there is no place worth telling.
@@ -508,6 +511,7 @@ pub(crate) fn op_icon(verb: &str) -> crate::assets::Icon {
     match verb {
         "op.recycle" | "op.delete_permanently" => Icon::Trash,
         "op.move" => Icon::Cut,
+        "op.sync" | "op.download" => Icon::CloudSyncing,
         _ => Icon::Copy,
     }
 }

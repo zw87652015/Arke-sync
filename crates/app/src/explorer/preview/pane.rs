@@ -134,7 +134,10 @@ impl PreviewPane {
             previewer: Previewer::new(),
             dates: std::cell::RefCell::default(),
             look_first: std::cell::RefCell::default(),
-            _redraw: crate::redraw::follow(crate::redraw::Stores::PREFS, cx),
+            _redraw: crate::redraw::follow(
+                crate::redraw::Stores::PREFS | crate::redraw::Stores::TINYSYNC,
+                cx,
+            ),
         }
     }
 
@@ -832,6 +835,7 @@ impl PreviewPane {
         bars: super::office::SheetBars,
         frame_ratio: f32,
         select: &TextSelect,
+        cx: &gpui::App,
     ) -> AnyElement {
         match &preview.body {
             // Give the element the frame's aspect ratio; otherwise GPUI sizes by the image's own
@@ -890,23 +894,7 @@ impl PreviewPane {
                 media_placeholder(*since, &preview.path, &preview.entry)
             }
             PreviewBody::Loading(since) => loading_skeleton(*since),
-            PreviewBody::Cloud => div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(theme::s_8())
-                .text_size(theme::fs_12())
-                .text_color(theme::text_subtle())
-                .child(
-                    gpui::svg()
-                        .path(crate::assets::Icon::Cloud.path())
-                        .size(crate::theme::scaled_px(32.))
-                        .text_color(theme::text_subtle()),
-                )
-                .child(t!("preview.cloud").to_string())
-                .into_any_element(),
+            PreviewBody::Cloud => Self::render_cloud_placeholder(preview, cx),
             PreviewBody::Unreadable(reason) => div()
                 .size_full()
                 .flex()
@@ -934,6 +922,93 @@ impl PreviewPane {
                 ))
                 .into_any_element(),
         }
+    }
+
+    fn render_cloud_placeholder(preview: &Preview, cx: &gpui::App) -> AnyElement {
+        if let Some(meta) = &preview.entry.placeholder {
+            let parent_ctx = preview
+                .path
+                .parent()
+                .and_then(|dir| crate::tinysync_store::TinySyncState::get(cx).pair_at(dir));
+            let remote_marker = parent_ctx
+                .as_ref()
+                .is_some_and(|ctx| meta.is_remote_device_marker(&ctx.pair.id_key()));
+            let caption = if remote_marker {
+                let machine = if meta.machine.is_empty() {
+                    t!("tinysync.other_device").into_owned()
+                } else {
+                    meta.machine.to_string()
+                };
+                t!("cloud.remote_device", machine = machine).into_owned()
+            } else {
+                t!("tinysync.stored_at", path = meta.content_path.as_ref()).into_owned()
+            };
+            let download_action = (!remote_marker).then(|| {
+                let ctx = parent_ctx?;
+                let logical = arke_core::tinysync::logical_file_name(&preview.entry.name);
+                let rel = ctx.child_rel(logical);
+                let pair_id = ctx.pair.id;
+                let subject = meta.target_name.to_string();
+                Some(
+                    crate::components::Button::new(
+                        "tinysync-preview-download",
+                        t!("tinysync.download_and_preview"),
+                    )
+                    .variant(crate::components::ButtonVariant::Primary)
+                    .on_click(move |_, _, cx| {
+                        crate::tinysync_store::download_items(
+                            cx,
+                            &pair_id,
+                            subject.clone(),
+                            vec![rel.clone()],
+                            false,
+                            false,
+                            None,
+                        );
+                    }),
+                )
+            }).flatten();
+
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(theme::s_8())
+                .px(theme::s_12())
+                .text_size(theme::fs_12())
+                .text_color(theme::text_subtle())
+                .child(kind_icon(
+                    known_kind(&preview.path, &preview.entry),
+                    crate::theme::scaled_px(48.),
+                ))
+                .child(
+                    div()
+                        .text_color(theme::text_muted())
+                        .child(format_size(meta.real_size)),
+                )
+                .child(div().text_center().child(caption))
+                .children(download_action)
+                .into_any_element();
+        }
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(theme::s_8())
+            .text_size(theme::fs_12())
+            .text_color(theme::text_subtle())
+            .child(
+                gpui::svg()
+                    .path(crate::assets::Icon::Cloud.path())
+                    .size(crate::theme::scaled_px(32.))
+                    .text_color(theme::text_subtle()),
+            )
+            .child(t!("preview.cloud").to_string())
+            .into_any_element()
     }
 
     /// Folder contents. With `cx` the entries are clickable: enter that folder and select the
@@ -1483,6 +1558,7 @@ impl PreviewPane {
                                 ),
                                 f32::from(shown.width) / f32::from(shown.height).max(1.),
                                 &self.previewer.pane_select,
+                                cx,
                             );
                             // A single slide with a thumbnail shows the picture.
                             let picture = matches!(

@@ -67,6 +67,7 @@ icons![
     Preview => "preview",
     Cloud => "cloud",
     CloudLocal => "cloud-local",
+    CloudLocalOnly => "cloud-local-only",
     CloudPinned => "cloud-pinned",
     CloudSyncing => "cloud-syncing",
     CloudError => "cloud-error",

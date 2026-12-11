@@ -116,7 +116,7 @@ pub(crate) fn ext_lowercase<'a>(ext: &str, buf: &'a mut [u8; EXT_MAX]) -> &'a st
 /// content).
 pub fn wants_system_icon(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && matches!(entry.extension(), "exe" | "lnk" | "ico")
 }
 
@@ -146,7 +146,7 @@ pub const MAX_THUMBNAIL_SOURCE: u64 = 64 * 1024 * 1024;
 /// placeholders: making one reads the file, which would download it.
 pub fn can_video_thumbnail(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && kind_for_extension(entry.extension()) == FileKind::Video
 }
@@ -157,7 +157,7 @@ pub fn can_video_thumbnail(entry: &Entry) -> bool {
 /// reads the file.
 pub fn can_office_thumbnail(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && matches!(
             kind_for_extension(entry.extension()),
@@ -174,7 +174,7 @@ pub fn can_office_thumbnail(entry: &Entry) -> bool {
 pub fn can_handler_thumbnail(entry: &Entry) -> bool {
     let font =
         entry.kind == EntryKind::File && kind_for_extension(entry.extension()) == FileKind::Font;
-    (wants_type_icon(entry) || font) && !entry.is_cloud_placeholder() && entry.size > 0
+    (wants_type_icon(entry) || font) && !entry.is_online_placeholder() && entry.size > 0
 }
 
 /// MPEG transport stream packets are this long; each starts with [`TS_SYNC`].
@@ -189,7 +189,7 @@ pub const TS_SNIFF: u64 = (2 * TS_PACKET + 1) as u64;
 /// [`can_video_thumbnail`], never an online-only file. Big enough to hold three packets' starts.
 pub fn maybe_transport_stream(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size >= TS_SNIFF
         && entry.extension() == "ts"
 }
@@ -254,7 +254,7 @@ pub fn known_kind(path: &Path, entry: &Entry) -> FileKind {
 /// reading the cover would download the file.
 pub fn can_audio_thumbnail(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && kind_for_extension(entry.extension()) == FileKind::Audio
 }
@@ -285,7 +285,7 @@ pub fn design_file(ext: &str) -> Option<DesignFile> {
 /// there is no size limit. Not cloud placeholders: reading would download the file.
 pub fn can_design_thumbnail(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && design_file(entry.extension()).is_some()
 }
@@ -298,7 +298,7 @@ pub const MAX_PDF_THUMBNAIL_SOURCE: u64 = 256 * 1024 * 1024;
 /// rendering reads the file, which would download it.
 pub fn can_pdf_thumbnail(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && entry.size <= MAX_PDF_THUMBNAIL_SOURCE
         && entry.extension() == "pdf"
@@ -319,7 +319,7 @@ pub fn can_oversized_thumbnail(entry: &Entry) -> bool {
         entry.size > MAX_THUMBNAIL_SOURCE && is_decodable_image_extension(entry.extension())
     };
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && over
         && entry.size <= MAX_OVERSIZED_SOURCE
 }
@@ -347,7 +347,7 @@ fn is_decodable_image_extension(ext: &str) -> bool {
 /// no size limit; never a cloud placeholder, which reading would download.
 pub fn can_raw_thumbnail(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && crate::raw::is_raw_extension(entry.extension())
 }
@@ -357,7 +357,7 @@ pub fn can_raw_thumbnail(entry: &Entry) -> bool {
 /// cloud placeholder.
 pub fn can_read_photo_header(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && (is_decodable_image_extension(entry.extension())
             || crate::raw::is_raw_extension(entry.extension()))
@@ -367,7 +367,7 @@ pub fn can_read_photo_header(entry: &Entry) -> bool {
 pub fn can_thumbnail(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
         // Thumbnailing cloud placeholders would download every photo in the folder.
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && entry.size <= MAX_THUMBNAIL_SOURCE
         && is_decodable_image_extension(entry.extension())

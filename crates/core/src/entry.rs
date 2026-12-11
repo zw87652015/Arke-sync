@@ -26,6 +26,8 @@ pub struct Entry {
     /// The name File Explorer shows for a folder whose `desktop.ini` names it (#370), such as
     /// "文件" for Documents; it sorts, filters and jumps by that name. Paths use [`Self::name`].
     pub shown: Option<Arc<str>>,
+    /// Decoded TinySync `.tinysync-placeholder` metadata when this file is a managed stub.
+    pub placeholder: Option<Arc<crate::tinysync::PlaceholderMeta>>,
 }
 
 /// What an [`Entry`] is.
@@ -90,6 +92,14 @@ pub enum CloudSync {
     /// A plain file the sync client hasn't converted to a placeholder: not synced yet, or held
     /// back by an error (name not allowed, too large, ...).
     NotSynced,
+    /// Explicitly kept on this device by sync rules (`KeepOnDevice`).
+    Pinned,
+    /// Kept on this device only and never uploaded (`UploadPolicy::DeviceOnly`).
+    LocalOnly,
+    /// Modified locally while the sync service is paused or not running.
+    LocalDirty,
+    /// Reverse placeholder pointing to a file kept exclusively on another machine.
+    RemoteDeviceOnly,
 }
 
 /// Cloud state of one item, as shown after its name.
@@ -97,10 +107,16 @@ pub enum CloudSync {
 pub enum CloudStatus {
     /// Content isn't local (online-only).
     OnlineOnly,
+    /// Reverse placeholder for a file kept only on another device.
+    RemoteDeviceOnly,
     /// Available on this device.
     Local,
+    /// Available on this device with unsynced local edits while sync is paused/stopped.
+    LocalDirty,
     /// "Always keep on this device".
     Pinned,
+    /// Kept on this device only (never uploaded to the remote folder).
+    LocalOnly,
     /// Transfer pending or running.
     Syncing,
     /// Not synced (or a sync error).
@@ -139,6 +155,10 @@ impl Entry {
         } else {
             Arc::clone(&name)
         };
+        let shown = (kind == EntryKind::File)
+            .then(|| crate::tinysync::strip_stub_suffix(&name))
+            .flatten()
+            .map(Arc::from);
         Self {
             name,
             sort_key,
@@ -148,7 +168,8 @@ impl Entry {
             created: None,
             attributes,
             collation: OnceLock::new(),
-            shown: None,
+            shown,
+            placeholder: None,
         }
     }
 
@@ -185,10 +206,49 @@ impl Entry {
     /// The same item under another name (the lowercase sort key follows it).
     #[must_use]
     pub fn renamed(&self, name: &str) -> Self {
-        Self {
+        let mut out = Self {
             created: self.created,
             ..Self::new(name, self.kind, self.size, self.modified, self.attributes)
+        };
+        if let Some(meta) = &self.placeholder
+            && let Some(stem) = crate::tinysync::strip_stub_suffix(name)
+        {
+            let mut updated = (**meta).clone();
+            updated.target_name = Arc::from(stem);
+            out.apply_placeholder(updated);
         }
+        out
+    }
+
+    /// Applies decoded TinySync placeholder metadata: shows the target name, real size and
+    /// content timestamp while keeping [`Self::name`] at the disk `.tinysync-placeholder` file.
+    pub fn apply_placeholder(&mut self, meta: crate::tinysync::PlaceholderMeta) {
+        self.shown = Some(Arc::clone(&meta.target_name));
+        self.size = meta.real_size;
+        if meta.modified.is_some() {
+            self.modified = meta.modified;
+        }
+        self.collation = OnceLock::new();
+        self.placeholder = Some(Arc::new(meta));
+    }
+
+    /// Clears the default filename disguise when a `.tinysync-placeholder` file turns out not to
+    /// be a managed TinySync stub.
+    pub fn clear_placeholder_disguise(&mut self) {
+        self.shown = None;
+        self.placeholder = None;
+        self.collation = OnceLock::new();
+    }
+
+    /// Lowercase logical name slice without allocating: strips `.tinysync-placeholder` when this
+    /// entry is a disguised TinySync stub, else returns [`Self::sort_key`].
+    pub fn logical_sort_key(&self) -> &str {
+        if self.is_tinysync_stub()
+            && let Some(stem) = crate::tinysync::strip_stub_suffix(&self.sort_key)
+        {
+            return stem;
+        }
+        &self.sort_key
     }
 
     /// Sets the creation time.
@@ -260,7 +320,10 @@ impl Entry {
         if self.is_hidden() && self.is_system() && !show_protected {
             return true;
         }
-        !show_hidden && (self.is_hidden() || (dot_hidden && self.name.starts_with('.')))
+        !show_hidden
+            && (self.is_hidden()
+                || self.sort_key.as_ref() == crate::tinysync::META_DIR
+                || (dot_hidden && self.name.starts_with('.')))
     }
 
     /// Has the System attribute.
@@ -277,6 +340,19 @@ impl Entry {
                 | FILE_ATTRIBUTE_RECALL_ON_OPEN
                 | FILE_ATTRIBUTE_OFFLINE)
             != 0
+    }
+
+    /// Managed TinySync `.tinysync-placeholder` stub file (decoded or disguised by suffix).
+    pub fn is_tinysync_stub(&self) -> bool {
+        self.kind == EntryKind::File
+            && (self.placeholder.is_some()
+                || (self.shown.is_some() && crate::tinysync::is_stub_name(&self.name)))
+    }
+
+    /// Content is not stored locally on disk (either a Windows Cloud Files placeholder or a
+    /// TinySync placeholder stub); decoders, content search and hashing must not read its bytes.
+    pub fn is_online_placeholder(&self) -> bool {
+        self.is_cloud_placeholder() || self.is_tinysync_stub()
     }
 
     /// Cloud file pinned with "Always keep on this device" (attributes only).
@@ -296,7 +372,7 @@ impl Entry {
     /// Cloud state shown after the name. `in_cloud`: the folder is inside a sync root; `sync`:
     /// what the sync client reported for this item, if anything. Online-only wins over everything
     /// (opening it would download); outside sync roots only online-only placeholders are marked.
-    pub const fn cloud_status(
+    pub fn cloud_status(
         &self,
         in_cloud: bool,
         sync: Option<CloudSync>,
@@ -304,12 +380,24 @@ impl Entry {
         if self.is_cloud_placeholder() {
             return Some(CloudStatus::OnlineOnly);
         }
+        if self.is_tinysync_stub() {
+            return Some(match sync {
+                Some(CloudSync::RemoteDeviceOnly) => CloudStatus::RemoteDeviceOnly,
+                Some(CloudSync::Syncing) => CloudStatus::Syncing,
+                Some(CloudSync::NotSynced) => CloudStatus::NotSynced,
+                _ => CloudStatus::OnlineOnly,
+            });
+        }
         if !in_cloud {
             return None;
         }
         Some(match sync {
             Some(CloudSync::Syncing) => CloudStatus::Syncing,
             Some(CloudSync::NotSynced) => CloudStatus::NotSynced,
+            Some(CloudSync::LocalOnly) => CloudStatus::LocalOnly,
+            Some(CloudSync::LocalDirty) => CloudStatus::LocalDirty,
+            Some(CloudSync::Pinned) => CloudStatus::Pinned,
+            Some(CloudSync::RemoteDeviceOnly) => CloudStatus::RemoteDeviceOnly,
             None if self.is_cloud_pinned() => CloudStatus::Pinned,
             None => CloudStatus::Local,
         })
@@ -332,7 +420,7 @@ impl Entry {
         if self.is_dir_like() {
             return "";
         }
-        let name = crate::tree::leaf(&self.sort_key);
+        let name = crate::tree::leaf(self.logical_sort_key());
         match name.rfind('.') {
             Some(0) | None => "",
             Some(ix) => &name[ix + 1..],

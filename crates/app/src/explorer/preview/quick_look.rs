@@ -986,6 +986,40 @@ impl PreviewPane {
                 );
             }
             PreviewBody::Cloud => {
+                if let Some(meta) = &preview.entry.placeholder {
+                    let remote_marker = preview
+                        .path
+                        .parent()
+                        .and_then(|dir| crate::tinysync_store::TinySyncState::get(cx).pair_at(dir))
+                        .is_some_and(|ctx| meta.is_remote_device_marker(&ctx.pair.id_key()));
+                    let note = if remote_marker {
+                        let machine = if meta.machine.is_empty() {
+                            t!("tinysync.other_device").into_owned()
+                        } else {
+                            meta.machine.to_string()
+                        };
+                        format!(
+                            "{} · {}",
+                            format_size(meta.real_size),
+                            t!("cloud.remote_device", machine = machine)
+                        )
+                    } else {
+                        format!(
+                            "{} · {}",
+                            format_size(meta.real_size),
+                            t!("tinysync.stored_at", path = meta.content_path.as_ref())
+                        )
+                    };
+                    return look_empty(
+                        kind_icon(kind, theme::icon_hero()),
+                        Some(note.into()),
+                        if remote_marker {
+                            div().into_any_element()
+                        } else {
+                            open()
+                        },
+                    );
+                }
                 return look_empty(
                     gpui::svg()
                         .path(crate::assets::Icon::Cloud.path())
@@ -1060,6 +1094,7 @@ impl PreviewPane {
                         ),
                         PANE_IMAGE_RATIO,
                         select,
+                        cx,
                     ),
                 };
                 let body = if Self::scrolls(&preview.body) {

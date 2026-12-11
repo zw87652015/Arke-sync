@@ -232,6 +232,11 @@ impl Query {
             Some(Kind::Folder) if !is_dir => return false,
             _ => {}
         }
+        let name = if is_dir {
+            name
+        } else {
+            crate::tinysync::logical_file_name(name)
+        };
         if !self.ext.is_empty() {
             let ext = match name.rfind('.') {
                 Some(at) if at > 0 && !is_dir => &name[at + 1..],

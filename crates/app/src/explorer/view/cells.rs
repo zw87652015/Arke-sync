@@ -663,20 +663,25 @@ pub(super) fn cloud_badge(
     entry: &Entry,
     in_cloud: bool,
     sync: Option<arke_core::entry::CloudSync>,
+    tip_override: Option<String>,
 ) -> Option<impl IntoElement> {
     use arke_core::entry::CloudStatus as S;
-    let (icon, color, tip) = match entry.cloud_status(in_cloud, sync)? {
+    let (icon, color, default_tip) = match entry.cloud_status(in_cloud, sync)? {
         S::OnlineOnly => (Icon::Cloud, theme::text_subtle(), t!("cloud.online_only")),
+        S::RemoteDeviceOnly => (Icon::Cloud, theme::text_disabled(), t!("cloud.online_only")),
         S::Local => (Icon::CloudLocal, theme::synced(), t!("cloud.local")),
+        S::LocalDirty => (Icon::CloudLocal, theme::text_muted(), t!("cloud.local_dirty")),
         S::Pinned => (Icon::CloudPinned, theme::synced(), t!("cloud.pinned")),
+        S::LocalOnly => (Icon::CloudLocalOnly, theme::text_subtle(), t!("cloud.local_only")),
         S::Syncing => (Icon::CloudSyncing, theme::syncing(), t!("cloud.syncing")),
         S::NotSynced => (Icon::CloudError, theme::danger(), t!("cloud.not_synced")),
     };
+    let tip = tip_override.unwrap_or_else(|| default_tip.into_owned());
     Some(
         div()
             .id(("cloud-badge", ix))
             .flex_none()
-            .tooltip(crate::workspace::tooltip(tip.into_owned()))
+            .tooltip(crate::workspace::tooltip(tip))
             .child(
                 svg()
                     .path(icon.path())

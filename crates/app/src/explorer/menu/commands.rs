@@ -158,7 +158,7 @@ impl Explorer {
             }
             C::RevealInExplorer => self.reveal_in_explorer(&targets),
             C::KeepOnDevice | C::FreeUpSpace => {
-                let pin = match (command, self.cloud_state(&targets)) {
+                let pin = match (command, self.cloud_state(&targets, cx)) {
                     (C::FreeUpSpace, _) => crate::shell::CloudPin::Free,
                     (_, Some(true)) => crate::shell::CloudPin::Default,
                     _ => crate::shell::CloudPin::Keep,
@@ -175,6 +175,15 @@ impl Explorer {
                         .into_owned())));
                     }
                 });
+            }
+            C::TinySyncDownload
+            | C::TinySyncFreeUp
+            | C::TinySyncRuleOnDevice(_)
+            | C::TinySyncRuleUpload(_)
+            | C::TinySyncSyncNow
+            | C::TinySyncOpenSplit
+            | C::TinySyncOpenVersions => {
+                self.run_tinysync_menu_command(command, &targets, cx);
             }
             C::OpenTerminal => self.open_terminal(&targets),
             C::Compress => self.start_compress(&targets, cx),
@@ -357,7 +366,7 @@ impl Explorer {
         } else {
             targets
                 .iter()
-                .map(|(p, _)| format!("\"{}\"", p.display()))
+                .map(|(p, _)| format!("\"{}\"", logical_target_path(p).display()))
                 .collect::<Vec<_>>()
                 .join("\r\n")
         };
@@ -382,7 +391,8 @@ impl Explorer {
         let remote = arke_core::remote::is_remote(here);
         let lines: Vec<String> = targets
             .iter()
-            .filter_map(|(path, _)| path.strip_prefix(here).ok())
+            .map(|(path, _)| logical_target_path(path))
+            .filter_map(|path| path.strip_prefix(here).ok().map(std::path::Path::to_path_buf))
             .map(|rel| {
                 let rel = rel.display().to_string();
                 if remote { rel.replace('\\', "/") } else { rel }
@@ -529,5 +539,214 @@ impl Explorer {
         cx.defer(move |cx| {
             crate::properties::open(services, targets, cx);
         });
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatches all seven TinySync context-menu commands in one match"
+    )]
+    fn run_tinysync_menu_command(
+        &mut self,
+        command: MenuCommand,
+        targets: &[(PathBuf, bool)],
+        cx: &mut Context<Self>,
+    ) {
+        use MenuCommand as C;
+        use arke_core::tinysync::{OnDevice, RpcRequest, UploadPolicy, logical_file_name};
+
+        let Some(here) = self.current_path() else {
+            return;
+        };
+        let Some(ctx) = crate::tinysync_store::TinySyncState::get(cx).pair_at(here) else {
+            return;
+        };
+
+        let target_rels = |filter: &dyn Fn(&PathBuf, bool, &str) -> bool| -> Vec<String> {
+            targets
+                .iter()
+                .filter_map(|(path, is_dir)| {
+                    let raw = path.file_name()?.to_string_lossy();
+                    let rel = ctx.child_rel(logical_file_name(&raw));
+                    filter(path, *is_dir, &rel).then_some(rel)
+                })
+                .collect()
+        };
+
+        let first_subject = |rels: &[String]| -> String {
+            rels.first()
+                .and_then(|r| r.rsplit(['\\', '/']).next())
+                .filter(|s| !s.is_empty())
+                .map_or_else(|| ctx.pair.name.clone(), str::to_owned)
+        };
+
+        match command {
+            C::TinySyncDownload => {
+                let rels = target_rels(&|path, is_dir, _| {
+                    is_dir
+                        || path.file_name().is_some_and(|n| {
+                            arke_core::tinysync::strip_stub_suffix(&n.to_string_lossy()).is_some()
+                        })
+                });
+                if rels.is_empty() {
+                    return;
+                }
+                let subject = first_subject(&rels);
+                crate::tinysync_store::download_items(
+                    cx,
+                    &ctx.pair.id,
+                    subject,
+                    rels,
+                    false,
+                    false,
+                    None,
+                );
+            }
+            C::TinySyncFreeUp => {
+                let rels = target_rels(&|path, is_dir, rel| {
+                    let is_stub = path.file_name().is_some_and(|n| {
+                        arke_core::tinysync::strip_stub_suffix(&n.to_string_lossy()).is_some()
+                    });
+                    !is_stub && (is_dir || ctx.can_free_up(rel))
+                });
+                if rels.is_empty() {
+                    return;
+                }
+                let count = rels.len();
+                let subject = first_subject(&rels);
+                let req = RpcRequest {
+                    id: format!("free-{}", std::time::SystemTime::now().elapsed().map_or(1, |d| d.as_nanos())),
+                    cmd: "sync".to_owned(),
+                    pair_id: Some(ctx.pair.id.clone()),
+                    free_up: Some(rels),
+                    ..RpcRequest::default()
+                };
+                crate::tinysync_store::run_tracked_rpc(
+                    cx,
+                    "op.sync",
+                    Some((subject, count)),
+                    req,
+                    false,
+                    None,
+                );
+            }
+            C::TinySyncRuleOnDevice(choice) => {
+                let rels = target_rels(&|_, _, _| true);
+                if rels.is_empty() {
+                    return;
+                }
+                let value = match choice {
+                    Some(OnDevice::Keep) => "keep",
+                    Some(OnDevice::OnlineOnly) => "online_only",
+                    None => "inherit",
+                };
+                let req = RpcRequest {
+                    id: "rule-dev".to_owned(),
+                    cmd: "set_rule".to_owned(),
+                    pair_id: Some(ctx.pair.id.clone()),
+                    rel_paths: Some(rels),
+                    axis: Some("on_device".to_owned()),
+                    value: Some(value.to_owned()),
+                    ..RpcRequest::default()
+                };
+                let tx = self.events_tx.clone();
+                crate::tinysync_store::run_quiet_rpc(cx, req, move |res, _| {
+                    if let Err(err) = res.and_then(|e| {
+                        if e.ok {
+                            Ok(())
+                        } else {
+                            Err(e.error.unwrap_or_else(|| "Rule update failed".to_owned()))
+                        }
+                    }) {
+                        let _ = tx.send(AppEvent::Notice(Err(err)));
+                    }
+                });
+            }
+            C::TinySyncRuleUpload(choice) => {
+                let rels = target_rels(&|_, _, _| true);
+                if rels.is_empty() {
+                    return;
+                }
+                let value = match choice {
+                    Some(UploadPolicy::Upload) => "upload",
+                    Some(UploadPolicy::DeviceOnly) => "device_only",
+                    None => "inherit",
+                };
+                let req = RpcRequest {
+                    id: "rule-up".to_owned(),
+                    cmd: "set_rule".to_owned(),
+                    pair_id: Some(ctx.pair.id.clone()),
+                    rel_paths: Some(rels),
+                    axis: Some("upload".to_owned()),
+                    value: Some(value.to_owned()),
+                    ..RpcRequest::default()
+                };
+                let tx = self.events_tx.clone();
+                crate::tinysync_store::run_quiet_rpc(cx, req, move |res, _| {
+                    if let Err(err) = res.and_then(|e| {
+                        if e.ok {
+                            Ok(())
+                        } else {
+                            Err(e.error.unwrap_or_else(|| "Rule update failed".to_owned()))
+                        }
+                    }) {
+                        let _ = tx.send(AppEvent::Notice(Err(err)));
+                    }
+                });
+            }
+            C::TinySyncSyncNow => {
+                let req = RpcRequest {
+                    id: "sync-now".to_owned(),
+                    cmd: "sync".to_owned(),
+                    pair_id: Some(ctx.pair.id.clone()),
+                    ..RpcRequest::default()
+                };
+                crate::tinysync_store::run_tracked_rpc(
+                    cx,
+                    "op.sync",
+                    Some((ctx.pair.name.clone(), 1)),
+                    req,
+                    false,
+                    None,
+                );
+            }
+            C::TinySyncOpenSplit => {
+                let right_dir = if ctx.rel_dir.is_empty() {
+                    ctx.pair.right.clone()
+                } else {
+                    ctx.pair.right.join(&ctx.rel_dir)
+                };
+                cx.emit(ExplorerEvent::OpenInSplit { path: right_dir });
+            }
+            C::TinySyncOpenVersions => {
+                let rel = match targets.first() {
+                    Some((path, _)) => {
+                        let raw = path
+                            .file_name()
+                            .map_or_default(|n| n.to_string_lossy().into_owned());
+                        ctx.child_rel(logical_file_name(&raw))
+                    }
+                    None => ctx.rel_dir.clone(),
+                };
+                if let Some(dir) =
+                    crate::platform::sys::tinysync_versions_dir(&ctx.pair.left, &ctx.pair.id, &rel)
+                {
+                    cx.emit(ExplorerEvent::OpenInNewTab {
+                        path: dir,
+                        activate: true,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn logical_target_path(path: &std::path::Path) -> PathBuf {
+    let Some(name) = path.file_name().map(|n| n.to_string_lossy()) else {
+        return path.to_path_buf();
+    };
+    match arke_core::tinysync::strip_stub_suffix(&name) {
+        Some(logical) if !logical.is_empty() => path.with_file_name(logical),
+        _ => path.to_path_buf(),
     }
 }

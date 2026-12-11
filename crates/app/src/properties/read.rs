@@ -82,7 +82,7 @@ pub(super) fn read_items(
     let (icon, picture, photo) = single.map_or((None, false, None), |r| hero_of(services, r));
     // The mark is looked for on files that are here; a cloud file that is not is left alone.
     let blocked = single
-        .filter(|r| !r.entry.is_dir_like() && !r.entry.is_cloud_placeholder())
+        .filter(|r| !r.entry.is_dir_like() && !r.entry.is_online_placeholder())
         .is_some_and(|r| shell.is_blocked(&r.path));
     let places = if single.is_some_and(|r| r.entry.is_dir_like()) {
         shell.load_places()
@@ -155,6 +155,11 @@ fn hero_of(services: &Services, row: &Row) -> (Option<Arc<RenderImage>>, bool, O
 pub(crate) fn on_disk_of(entry: &Entry, details: FileDetails, cluster: u64) -> u64 {
     if entry.is_cloud_placeholder() {
         return 0;
+    }
+    if entry.is_tinysync_stub() {
+        return details
+            .size_on_disk
+            .map_or_else(|| dirsize::round_to_clusters(256, cluster), |b| dirsize::round_to_clusters(b, cluster));
     }
     // Windows gives the bytes stored (the file's own size unless it is compressed or sparse);
     // they take whole clusters, as File Explorer shows.

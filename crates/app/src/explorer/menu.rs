@@ -246,6 +246,20 @@ pub(crate) enum MenuCommand {
     CopyText,
     /// The preview's text menu: select all of the text.
     SelectAllText,
+    /// TinySync: download online-only placeholders now (one-off action).
+    TinySyncDownload,
+    /// TinySync: convert local files to online-only placeholders (one-off action).
+    TinySyncFreeUp,
+    /// TinySync: set or clear `OnDevice` rule (`None` = follow parent folder).
+    TinySyncRuleOnDevice(Option<arke_core::tinysync::OnDevice>),
+    /// TinySync: set or clear `Upload` rule (`None` = follow parent folder).
+    TinySyncRuleUpload(Option<arke_core::tinysync::UploadPolicy>),
+    /// TinySync: run one sync pass for this folder's pair now.
+    TinySyncSyncNow,
+    /// TinySync: open the corresponding remote (`Right`) folder in split view.
+    TinySyncOpenSplit,
+    /// TinySync: open `.tinysync\versions` for the selected item or current folder in a new tab.
+    TinySyncOpenVersions,
 }
 
 /// An app listed under "Open with": one the user added in Settings › Context menu.
@@ -280,7 +294,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
     Some(match command {
         C::Open => Icon::Open,
         C::OpenInNewTab | C::OpenHitLocationInNewTab => Icon::TabOpen,
-        C::OpenInSplit => Icon::Split,
+        C::OpenInSplit | C::TinySyncOpenSplit => Icon::Split,
         C::OpenInNewWindow | C::DropShortcut | C::NewShortcut => Icon::External,
         C::Cut | C::DropMove | C::MoveToPeer => Icon::Cut,
         C::Copy | C::CopyAddress | C::DropCopy | C::CopyToPeer | C::CopyText => Icon::Copy,
@@ -310,7 +324,10 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::KeepOnDevice => Icon::Drive,
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,
         C::ToggleSearchNetwork | C::SearchInFolder => Icon::Search,
-        C::FreeUpSpace => Icon::Cloud,
+        C::FreeUpSpace | C::TinySyncFreeUp => Icon::Cloud,
+        C::TinySyncDownload => Icon::KfDownload,
+        C::TinySyncSyncNow => Icon::CloudSyncing,
+        C::TinySyncOpenVersions => Icon::History,
         C::AddToShelf => Icon::Shelf,
         C::ToggleSync => Icon::Link,
         C::ToggleCompare => Icon::Compare,

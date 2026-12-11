@@ -696,3 +696,53 @@ pub(crate) fn has_thumbnail_handler(_ext: &str) -> bool {
 pub(crate) fn registered_type_name(_ext: &str) -> Option<String> {
     None
 }
+
+// ─── TinySync local IPC: Windows-only sync tool
+
+/// Named pipe path for TinySync IPC: none here.
+pub(crate) fn tinysync_pipe_path(_user_sid: Option<&str>) -> String {
+    String::new()
+}
+
+/// Whether `TinySync.App` is currently running: never here.
+pub(crate) fn tinysync_daemon_running(_pipe: &str) -> bool {
+    false
+}
+
+/// Whether `TinySync.exe` is installed on disk: never here.
+pub(crate) fn tinysync_app_available() -> bool {
+    false
+}
+
+/// Starts `TinySync.exe --minimized`: unsupported here.
+pub(crate) fn tinysync_start_daemon() -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// Subscribes to live TinySync IPC events: unsupported here.
+pub(crate) fn tinysync_subscribe_live(
+    _pipe: &str,
+    _stop: &std::sync::atomic::AtomicBool,
+    _on_event: impl FnMut(arke_core::tinysync::RpcEnvelope),
+) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// Executes a TinySync RPC command: unsupported here.
+pub(crate) fn tinysync_call_rpc(
+    _pipe: &str,
+    _req: &arke_core::tinysync::RpcRequest,
+    _cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+    _on_progress: impl FnMut(arke_core::tinysync::SyncProgressDto),
+) -> io::Result<arke_core::tinysync::RpcEnvelope> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// Historical versions directory under `.tinysync\versions`: none here.
+pub(crate) fn tinysync_versions_dir(
+    _pair_left: &Path,
+    _pair_id: &str,
+    _rel_path: &str,
+) -> Option<PathBuf> {
+    None
+}

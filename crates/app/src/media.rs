@@ -345,7 +345,7 @@ impl MediaKey {
             });
         }
         if wants_type_icon(entry)
-            && !entry.is_cloud_placeholder()
+            && !entry.is_online_placeholder()
             && icon_is_per_file(entry.extension())
         {
             // The registered icon is the file's own (`%1`): ask for this file, like `.ico`. Not
@@ -419,7 +419,7 @@ impl MediaKey {
     /// view) it is asked at the thumbnail size, so it fills the tile as Explorer's extra large
     /// icons do; otherwise at the list icon's size ([`Self::with_icon_px`]).
     fn folder_icon(path: PathBuf, entry: &Entry, thumbnail_px: Option<u32>) -> Option<Self> {
-        (crate::localized::may_have_name(entry.attributes) && !entry.is_cloud_placeholder()).then(
+        (crate::localized::may_have_name(entry.attributes) && !entry.is_online_placeholder()).then(
             || Self {
                 path,
                 modified: entry.modified,
@@ -435,7 +435,7 @@ impl MediaKey {
     /// anywhere, a network share included) or an online-only cloud folder (listing it downloads).
     pub(crate) fn shows_pictures(entry: &Entry) -> bool {
         entry.kind == arke_core::EntryKind::Dir
-            && !entry.is_cloud_placeholder()
+            && !entry.is_online_placeholder()
             && !crate::localized::may_have_name(entry.attributes)
     }
 
@@ -475,7 +475,7 @@ impl MediaKey {
     /// thumbnails and file icons aren't loaded (network shares).
     pub(crate) fn type_icon(entry: &Entry) -> Option<Self> {
         (wants_type_icon(entry)
-            && (entry.is_cloud_placeholder() || !icon_is_per_file(entry.extension())))
+            && (entry.is_online_placeholder() || !icon_is_per_file(entry.extension())))
         .then(|| Self {
             path: PathBuf::from(format!("{TYPE_ICON_PREFIX}{}", entry.extension())),
             modified: None,

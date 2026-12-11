@@ -48,6 +48,7 @@ pub mod shell_new;
 pub mod shell_notify;
 pub mod takeover;
 pub mod text;
+pub mod tinysync;
 pub mod to_explorer;
 pub mod tray;
 pub mod video;

@@ -141,6 +141,7 @@ pub mod thumb_cache;
 pub mod thumbs;
 pub mod time;
 pub mod timeline;
+pub mod tinysync;
 pub mod tree;
 pub mod typeahead;
 pub mod verify;

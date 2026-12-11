@@ -36,6 +36,13 @@ impl Explorer {
         // The folder's size follows the count once it was asked for (`status_total.rs`).
         let mut parts = self.info_parts(cx);
         parts.extend(self.status_total_parts());
+        if !self.search.mode
+            && let Some(sync_part) = self
+                .current_path()
+                .and_then(|p| crate::tinysync_store::TinySyncState::get(cx).folder_status_text(p))
+        {
+            parts.push(sync_part);
+        }
         let info = parts.join(" · ");
         let selection = self.chip_selection_text();
         (!info.is_empty() || selection.is_some()).then_some((info, selection))

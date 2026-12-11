@@ -3073,10 +3073,35 @@ fn cloud_roots() -> Vec<crate::cloud_places::SyncRoot> {
         }
         Ok(out)
     };
-    let roots = read().unwrap_or_default();
+    let mut roots = read().unwrap_or_default();
     if com.is_ok() {
         // SAFETY: pairs with the successful CoInitializeEx above.
         unsafe { CoUninitialize() };
+    }
+    if !cfg!(test)
+        && let Some(cfg_path) = crate::paths::tinysync_config_file()
+        && let Ok(bytes) = std::fs::read(cfg_path)
+        && let Some(cfg) = arke_core::tinysync::AppConfig::from_json_bytes(&bytes)
+    {
+        for pair in cfg.pairs {
+            if pair.left.as_os_str().is_empty() || !pair.left.is_dir() {
+                continue;
+            }
+            let key = arke_core::path::key(&pair.left);
+            if roots.iter().any(|r| arke_core::path::key(&r.path) == key) {
+                continue;
+            }
+            let folder = pair
+                .left
+                .file_name()
+                .map_or_default(|n| n.to_string_lossy().into_owned());
+            let label = crate::cloud_places::root_label(&pair.name, folder);
+            roots.push(crate::cloud_places::SyncRoot {
+                provider: "TinySync".to_owned(),
+                label,
+                path: pair.left,
+            });
+        }
     }
     roots
 }

@@ -184,7 +184,7 @@ fn plays(path: &Path, entry: &Entry) -> bool {
     // A `.ts` recording once its preview has read it (D703).
     matches!(known_kind(path, entry), FileKind::Video | FileKind::Audio)
         && !entry.is_dir_like()
-        && !entry.is_cloud_placeholder()
+        && !entry.is_online_placeholder()
         && entry.size > 0
         && !arke_core::remote::is_remote(path)
 }

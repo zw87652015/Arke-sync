@@ -695,6 +695,13 @@ impl Explorer {
     /// Windows opens with Arke itself isn't handed over: that would only start Arke with it again,
     /// over and over (#913); the tab says so instead.
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
+        if path
+            .file_name()
+            .is_some_and(|n| arke_core::tinysync::is_stub_name(&n.to_string_lossy()))
+        {
+            let _ = self.events_tx.send(AppEvent::AskTinySyncHydrate(path));
+            return;
+        }
         // Opened files rank first among same-name results in "This PC" search.
         crate::search_history::SearchHistory::record(&path, false, cx);
         let shell = Arc::clone(&self.services.shell);
@@ -739,9 +746,12 @@ impl Explorer {
             }
             return;
         }
-        let is_shortcut =
-            |p: &PathBuf| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
-        let (shortcuts, files): (Vec<_>, Vec<_>) = paths.into_iter().partition(is_shortcut);
+        let is_special = |p: &PathBuf| {
+            p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+                || p.file_name()
+                    .is_some_and(|n| arke_core::tinysync::is_stub_name(&n.to_string_lossy()))
+        };
+        let (shortcuts, files): (Vec<_>, Vec<_>) = paths.into_iter().partition(is_special);
         for path in shortcuts {
             self.open_file(path, cx);
         }

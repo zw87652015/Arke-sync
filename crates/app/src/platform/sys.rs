@@ -333,3 +333,20 @@ pub(crate) use super::unported::sys::{
 pub(crate) use super::windows::dragimage::{
     has_thumbnail_handler, registered_default_icon, registered_type_name,
 };
+
+// TinySync local IPC and headless single-shot execution
+#[cfg(not(windows))]
+pub(crate) use super::unported::sys::{
+    tinysync_app_available, tinysync_call_rpc, tinysync_daemon_running, tinysync_pipe_path,
+    tinysync_start_daemon, tinysync_subscribe_live, tinysync_versions_dir,
+};
+#[cfg(windows)]
+pub(crate) fn tinysync_app_available() -> bool {
+    arke_platform::windows::tinysync::discover_app_exe().is_some()
+}
+#[cfg(windows)]
+pub(crate) use arke_platform::windows::tinysync::{
+    call_rpc_streaming as tinysync_call_rpc, daemon_running as tinysync_daemon_running,
+    pipe_path as tinysync_pipe_path, start_daemon_minimized as tinysync_start_daemon,
+    subscribe_live as tinysync_subscribe_live, versions_dir_for as tinysync_versions_dir,
+};

@@ -76,6 +76,7 @@ mod sort_filter;
 mod sortopts;
 mod status_chip;
 mod status_total;
+mod tinysync_ui;
 mod toolbar;
 mod top_bar;
 mod tree;
@@ -534,6 +535,8 @@ pub(crate) enum AppEvent {
     },
     /// The Windows context menu ("Show more options" and pinned commands).
     ShellMenu(menu::ShellMenuEvent),
+    /// Opening a `.tinysync-placeholder` stub asks before downloading (`tinysync_ui.rs`).
+    AskTinySyncHydrate(PathBuf),
     /// Pictures' shapes and days the photo wall's reader `job` found (`explorer/photos/meta.rs`).
     PhotoHeaders {
         job: u64,
@@ -1028,6 +1031,8 @@ pub(crate) struct Explorer {
     pub(crate) renders: u64,
     /// The confirmation dialog, open or fading out (`confirm.rs` keeps it).
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
+    /// TinySync placeholder, pending-deletes, preview and conflict dialogs (`tinysync_ui.rs`).
+    pub(crate) tinysync_ui: tinysync_ui::TinySyncUi,
     /// Items a recycle left because they are too big for the Recycle Bin, waiting to be asked
     /// about (the dialog needs a Window; asked during render, once no other dialog is open).
     pub(crate) too_big_ask: Option<(Vec<PathBuf>, ops::OpFollowUp)>,
@@ -1272,7 +1277,7 @@ impl Explorer {
         // the periodic poll: the top bar's ring and overlay), Undo and Redo, the items cut to the
         // clipboard (drawn faded) and the column widths, which a drag in any window changes.
         subscriptions.extend(crate::redraw::follow(
-            Stores::OPS | Stores::UNDO | Stores::CUT | Stores::PREFS,
+            Stores::OPS | Stores::UNDO | Stores::CUT | Stores::PREFS | Stores::TINYSYNC,
             cx,
         ));
 
@@ -1377,6 +1382,7 @@ impl Explorer {
             #[cfg(test)]
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
+            tinysync_ui: tinysync_ui::TinySyncUi::new(cx),
             too_big_ask: None,
             admin_ask: None,
             properties_ask: Vec::new(),

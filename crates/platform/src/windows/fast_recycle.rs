@@ -162,6 +162,16 @@ struct Drive {
     evicted: Evicted,
 }
 
+/// Reparse points and TinySync roots stay with the engine rather than the whole-folder shortcut.
+fn stays_with_engine(path: &Path, meta: &fs::Metadata) -> bool {
+    let keep = meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        || (meta.is_dir() && path.join(arke_core::tinysync::META_DIR).is_dir());
+    if keep {
+        declined(|| format!("{}: reparse point or sync root", path.display()));
+    }
+    keep
+}
+
 impl Batch {
     /// A batch for a delete whose Cancel is `progress.cancel`; `None` with the fast Recycle Bin
     /// off.
@@ -208,8 +218,7 @@ impl Batch {
         };
         // Links, junctions and cloud placeholders (OneDrive and the like keep a reparse point on
         // every item they sync) stay with the engine, which knows what each of them needs.
-        if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            declined(|| format!("{}: reparse point", path.display()));
+        if stays_with_engine(path, &meta) {
             return Outcome::UNMEASURED;
         }
         let size = if meta.is_dir() {

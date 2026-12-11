@@ -149,7 +149,7 @@ const fn attrs_of(byte: u8) -> u32 {
 /// Folders never entered: the system recycle bin, restore data and Windows Update staging, and on
 /// NAS shares their snapshots (each a full copy of the share), recycle bins and thumbnail caches
 /// (Synology, QNAP, NetApp, ZFS, snapper and others).
-const SKIP_DIRS: [&str; 14] = [
+const SKIP_DIRS: [&str; 15] = [
     "$recycle.bin",
     "system volume information",
     "$windows.~bt",
@@ -164,6 +164,7 @@ const SKIP_DIRS: [&str; 14] = [
     ".snapshots",
     "~snapshot",
     ".zfs",
+    ".tinysync",
 ];
 
 /// Whether a folder (lowercase name) is never entered: one of [`SKIP_DIRS`], or a single
